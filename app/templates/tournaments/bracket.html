@@ -6,6 +6,7 @@
     <span class="status-badge status-{{ tournament.status }}">{{ tournament.status }}</span>
     <span class="format-badge">{{ "Čtyřhra" if tournament.is_doubles else "Dvouhra" }}</span>
     · {{ tournament.event_date }}
+    · <a href="{{ url_for('tournaments.monitor', tournament_id=tournament.id) }}">Veřejný monitor</a>
   </p>
 
   <div class="bracket">

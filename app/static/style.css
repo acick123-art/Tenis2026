@@ -214,6 +214,10 @@ input[type=text], input[type=email], input[type=date], select.field {
 }
 .btn-score:disabled { opacity: 0.4; cursor: not-allowed; }
 
+.monitor-view h1 { font-size: 2.2rem; }
+.monitor-view h2 { font-size: 1.5rem; }
+.monitor-view table { font-size: 1.1rem; }
+
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #16181a;

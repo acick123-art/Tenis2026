@@ -6,6 +6,7 @@ from flask_login import login_required
 from app.access_control import roles_required
 from app.bracket import build_bracket, advance_winner, finalize_tournament, is_tournament_complete
 from app.extensions import db
+from app.live_updates import notify_tournament
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, User
 from app.round_robin import build_group_schedule
 from app.standings import compute_standings, seed_bracket_from_groups
@@ -54,6 +55,40 @@ def new_tournament():
     return render_template("tournaments/new.html", name="", event_date="", format=Tournament.FORMAT_SINGLES)
 
 
+def _group_stage_context(tournament):
+    matches_by_court = {}
+    for match in tournament.matches:
+        matches_by_court.setdefault(match.court_id, []).append(match)
+    for matches in matches_by_court.values():
+        matches.sort(key=lambda m: m.order_in_court)
+    courts = sorted(tournament.courts, key=lambda c: c.name)
+    groups = sorted(tournament.groups, key=lambda g: g.name)
+    standings_by_group = {group.id: compute_standings(group) for group in groups}
+    all_group_matches_finished = not any(
+        m.phase == Match.PHASE_GROUP and m.winner_entry_id is None for m in tournament.matches
+    )
+    return {
+        "courts": courts,
+        "groups": groups,
+        "matches_by_court": matches_by_court,
+        "standings_by_group": standings_by_group,
+        "all_group_matches_finished": all_group_matches_finished,
+    }
+
+
+def _bracket_context(tournament):
+    rounds = {}
+    for match in tournament.matches:
+        if match.phase != Match.PHASE_BRACKET:
+            continue
+        rounds.setdefault(match.round, []).append(match)
+    for matches in rounds.values():
+        matches.sort(key=lambda m: m.slot)
+
+    results = sorted(tournament.results, key=lambda r: r.points, reverse=True)
+    return {"rounds": rounds, "results": results}
+
+
 @tournaments_bp.route("/<int:tournament_id>")
 def show_tournament(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
@@ -71,44 +106,26 @@ def show_tournament(tournament_id):
         )
 
     if tournament.status == Tournament.STATUS_GROUP_STAGE:
-        matches_by_court = {}
-        for match in tournament.matches:
-            matches_by_court.setdefault(match.court_id, []).append(match)
-        for matches in matches_by_court.values():
-            matches.sort(key=lambda m: m.order_in_court)
-        courts = sorted(tournament.courts, key=lambda c: c.name)
-        groups = sorted(tournament.groups, key=lambda g: g.name)
-        standings_by_group = {group.id: compute_standings(group) for group in groups}
-        all_group_matches_finished = not any(
-            m.phase == Match.PHASE_GROUP and m.winner_entry_id is None for m in tournament.matches
-        )
+        return render_template("tournaments/groups.html", tournament=tournament, **_group_stage_context(tournament))
 
+    return render_template("tournaments/bracket.html", tournament=tournament, **_bracket_context(tournament))
+
+
+@tournaments_bp.route("/<int:tournament_id>/monitor")
+def monitor(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+
+    if tournament.status == Tournament.STATUS_GROUP_STAGE:
         return render_template(
-            "tournaments/groups.html",
-            tournament=tournament,
-            courts=courts,
-            groups=groups,
-            matches_by_court=matches_by_court,
-            standings_by_group=standings_by_group,
-            all_group_matches_finished=all_group_matches_finished,
+            "tournaments/monitor_groups.html", tournament=tournament, **_group_stage_context(tournament)
         )
 
-    rounds = {}
-    for match in tournament.matches:
-        if match.phase != Match.PHASE_BRACKET:
-            continue
-        rounds.setdefault(match.round, []).append(match)
-    for matches in rounds.values():
-        matches.sort(key=lambda m: m.slot)
+    if tournament.status in (Tournament.STATUS_IN_PROGRESS, Tournament.STATUS_COMPLETED):
+        return render_template(
+            "tournaments/monitor_bracket.html", tournament=tournament, **_bracket_context(tournament)
+        )
 
-    results = sorted(tournament.results, key=lambda r: r.points, reverse=True)
-
-    return render_template(
-        "tournaments/bracket.html",
-        tournament=tournament,
-        rounds=rounds,
-        results=results,
-    )
+    return render_template("tournaments/monitor_pending.html", tournament=tournament)
 
 
 @tournaments_bp.route("/<int:tournament_id>/entries", methods=["POST"])
@@ -301,6 +318,7 @@ def generate_group_schedule(tournament_id):
         return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
     db.session.commit()
+    notify_tournament(tournament.id)
     flash("Rozpis skupinové fáze byl vygenerován.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
@@ -320,6 +338,7 @@ def generate_bracket_from_groups(tournament_id):
         return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
     db.session.commit()
+    notify_tournament(tournament.id)
     flash("Pavouk byl vygenerován z výsledků skupin.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
@@ -341,6 +360,7 @@ def generate_bracket(tournament_id):
 
     build_bracket(tournament, entries)
     db.session.commit()
+    notify_tournament(tournament.id)
     flash("Pavouk byl vygenerován.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
@@ -369,6 +389,7 @@ def record_result(tournament_id, match_id):
         flash("Turnaj byl dokončen a body byly připsány do žebříčku.", "success")
 
     db.session.commit()
+    notify_tournament(tournament.id)
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
 

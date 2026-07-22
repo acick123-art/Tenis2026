@@ -3,6 +3,7 @@ from flask_login import login_required
 
 from app.access_control import roles_required
 from app.extensions import db, socketio
+from app.live_updates import notify_tournament
 from app.models import Match, Tournament, User
 from app.scoring_engine import ScoringError, add_point, get_score_summary, start_match, undo_last_point
 
@@ -19,6 +20,7 @@ def _get_match(tournament_id, match_id):
 
 def _broadcast(match):
     socketio.emit("score_update", get_score_summary(match), room=f"match_{match.id}")
+    notify_tournament(match.tournament_id)
 
 
 @scoring_bp.route("/score")

@@ -1,0 +1,62 @@
+from app.extensions import db
+from app.models import Group, Match, MatchSet, Player, Tournament
+
+
+def test_monitor_pending_for_draft_tournament(client, app):
+    tournament = Tournament(name="Pending Cup")
+    db.session.add(tournament)
+    db.session.commit()
+
+    resp = client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert "připravuje".encode() in resp.data
+
+
+def test_monitor_is_public_no_login_required(client, app):
+    tournament = Tournament(name="Public Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    resp = client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200  # not a redirect to /login
+
+
+def test_monitor_shows_group_standings(admin_client, app):
+    client = admin_client
+    client.post("/tournaments/new", data={"name": "MonitorGroups", "event_date": "", "format": "singles"})
+    tournament = Tournament.query.filter_by(name="MonitorGroups").first()
+
+    for name in ["A", "B"]:
+        client.post("/players/new", data={"name": name, "email": ""})
+    players = {p.name: p for p in Player.query.all()}
+
+    client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Court 1"})
+    client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Group A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for name in ["A", "B"]:
+        client.post(
+            f"/tournaments/{tournament.id}/entries",
+            data={"player_id": players[name].id, "group_id": group.id},
+        )
+    client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    resp = client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert "Pořadí ve skupinách".encode() in resp.data
+    assert b"join_tournament" in resp.data
+
+
+def test_monitor_shows_bracket(admin_client, app):
+    client = admin_client
+    client.post("/tournaments/new", data={"name": "MonitorBracket", "event_date": "", "format": "singles"})
+    tournament = Tournament.query.filter_by(name="MonitorBracket").first()
+
+    for name in ["A", "B"]:
+        client.post("/players/new", data={"name": name, "email": ""})
+    players = {p.name: p for p in Player.query.all()}
+    for name in ["A", "B"]:
+        client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id})
+    client.post(f"/tournaments/{tournament.id}/generate")
+
+    resp = client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert "Finále".encode() in resp.data
