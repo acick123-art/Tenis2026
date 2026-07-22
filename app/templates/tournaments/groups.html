@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ tournament.name }} — Tenis2026{% endblock %}
+{% block content %}
+  <h1>{{ tournament.name }}</h1>
+  <p>
+    <span class="status-badge status-{{ tournament.status }}">Skupinová fáze</span>
+    <span class="format-badge">{{ "Čtyřhra" if tournament.is_doubles else "Dvouhra" }}</span>
+    · {{ tournament.event_date }}
+  </p>
+
+  <div class="card">
+    <h2>Skupiny</h2>
+    {% for group in tournament.groups %}
+      <h3>{{ group.name }}</h3>
+      <ul>
+        {% for entry in tournament.entries if entry.group_id == group.id %}
+          <li>{{ entry.display_name }}</li>
+        {% endfor %}
+      </ul>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>Rozpis podle kurtů</h2>
+    {% for court in courts %}
+      <h3>{{ court.name }}</h3>
+      {% set court_matches = matches_by_court.get(court.id, []) %}
+      {% if court_matches %}
+        <table>
+          <thead><tr><th>#</th><th>Skupina</th><th>Kolo</th><th>Zápas</th></tr></thead>
+          <tbody>
+            {% for match in court_matches %}
+              <tr>
+                <td>{{ match.order_in_court }}</td>
+                <td>{{ match.group.name }}</td>
+                <td>{{ match.round }}</td>
+                <td>{{ match.entry1.display_name }} vs. {{ match.entry2.display_name }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p>Žádné zápasy.</p>
+      {% endif %}
+    {% endfor %}
+  </div>
+{% endblock %}

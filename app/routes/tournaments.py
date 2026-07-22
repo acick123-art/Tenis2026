@@ -7,6 +7,7 @@ from app.access_control import roles_required
 from app.bracket import build_bracket, advance_winner, finalize_tournament, is_tournament_complete
 from app.extensions import db
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, User
+from app.round_robin import build_group_schedule
 
 tournaments_bp = Blueprint("tournaments", __name__, url_prefix="/tournaments")
 
@@ -66,6 +67,21 @@ def show_tournament(tournament_id):
         )
         return render_template(
             "tournaments/draft.html", tournament=tournament, available_players=available_players
+        )
+
+    if tournament.status == Tournament.STATUS_GROUP_STAGE:
+        matches_by_court = {}
+        for match in tournament.matches:
+            matches_by_court.setdefault(match.court_id, []).append(match)
+        for matches in matches_by_court.values():
+            matches.sort(key=lambda m: m.order_in_court)
+        courts = sorted(tournament.courts, key=lambda c: c.name)
+
+        return render_template(
+            "tournaments/groups.html",
+            tournament=tournament,
+            courts=courts,
+            matches_by_court=matches_by_court,
         )
 
     rounds = {}
@@ -259,6 +275,25 @@ def delete_court(tournament_id, court_id):
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
 
+@tournaments_bp.route("/<int:tournament_id>/groups/schedule", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def generate_group_schedule(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status != Tournament.STATUS_DRAFT:
+        abort(400, "Rozpis skupin už byl vygenerován.")
+
+    try:
+        build_group_schedule(tournament)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+    db.session.commit()
+    flash("Rozpis skupinové fáze byl vygenerován.", "success")
+    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+
 @tournaments_bp.route("/<int:tournament_id>/generate", methods=["POST"])
 @login_required
 @roles_required(*STAFF_ROLES)
@@ -266,6 +301,8 @@ def generate_bracket(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     if tournament.status != Tournament.STATUS_DRAFT:
         abort(400, "Pavouk už byl vygenerován.")
+    if tournament.groups:
+        abort(400, "Turnaj má skupiny - nejprve vygeneruj rozpis skupin.")
 
     entries = sorted(tournament.entries, key=lambda e: e.seed)
     if len(entries) < 2:

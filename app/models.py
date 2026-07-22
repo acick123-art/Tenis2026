@@ -74,6 +74,7 @@ class Tournament(db.Model):
     __tablename__ = "tournaments"
 
     STATUS_DRAFT = "draft"
+    STATUS_GROUP_STAGE = "group_stage"
     STATUS_IN_PROGRESS = "in_progress"
     STATUS_COMPLETED = "completed"
 
@@ -206,10 +207,22 @@ class TournamentEntry(db.Model):
 class Match(db.Model):
     __tablename__ = "matches"
 
+    PHASE_GROUP = "group"
+    PHASE_BRACKET = "bracket"
+
     id = db.Column(db.Integer, primary_key=True)
     tournament_id = db.Column(db.Integer, db.ForeignKey("tournaments.id"), nullable=False)
-    round = db.Column(db.Integer, nullable=False)  # 1 = first round, total_rounds = final
-    slot = db.Column(db.Integer, nullable=False)  # position within the round, 0-indexed
+    phase = db.Column(db.String(20), nullable=False, default=PHASE_BRACKET)
+
+    # Bracket-phase addressing: round 1 = first round, total_rounds = final;
+    # slot = position within the round (0-indexed).
+    # Group-phase: round = round-robin round number within the group; slot unused.
+    round = db.Column(db.Integer, nullable=False)
+    slot = db.Column(db.Integer, nullable=True)
+
+    group_id = db.Column(db.Integer, db.ForeignKey("groups.id"), nullable=True)
+    court_id = db.Column(db.Integer, db.ForeignKey("courts.id"), nullable=True)
+    order_in_court = db.Column(db.Integer, nullable=True)  # play sequence on that court
 
     entry1_id = db.Column(db.Integer, db.ForeignKey("tournament_entries.id"), nullable=True)
     entry2_id = db.Column(db.Integer, db.ForeignKey("tournament_entries.id"), nullable=True)
@@ -218,6 +231,8 @@ class Match(db.Model):
     is_bye = db.Column(db.Boolean, default=False, nullable=False)
 
     tournament = db.relationship("Tournament", back_populates="matches")
+    group = db.relationship("Group")
+    court = db.relationship("Court")
     entry1 = db.relationship("TournamentEntry", foreign_keys=[entry1_id])
     entry2 = db.relationship("TournamentEntry", foreign_keys=[entry2_id])
     winner = db.relationship("TournamentEntry", foreign_keys=[winner_entry_id])
