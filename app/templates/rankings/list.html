@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Žebříček — Tenis2026{% endblock %}
+{% block content %}
+  <h1>Žebříček</h1>
+  <div class="card">
+    {% if players %}
+      <table>
+        <thead><tr><th>#</th><th>Hráč</th><th>Turnajů</th><th>Body</th></tr></thead>
+        <tbody>
+          {% for player in players %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td><a href="{{ url_for('players.show_player', player_id=player.id) }}">{{ player.name }}</a></td>
+              <td>{{ player.results|length }}</td>
+              <td>{{ player.total_points }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>Zatím žádné dokončené turnaje pro žebříček.</p>
+    {% endif %}
+  </div>
+{% endblock %}

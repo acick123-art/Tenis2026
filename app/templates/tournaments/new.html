@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Nový turnaj — Tenis2026{% endblock %}
+{% block content %}
+  <h1>Nový turnaj</h1>
+  <div class="card">
+    <form method="post">
+      <label for="name">Název</label>
+      <input type="text" id="name" name="name" value="{{ name }}" required>
+
+      <label for="event_date">Datum</label>
+      <input type="date" id="event_date" name="event_date" value="{{ event_date }}">
+
+      <button class="btn" type="submit">Vytvořit</button>
+      <a class="btn btn-secondary" href="{{ url_for('tournaments.list_tournaments') }}">Zrušit</a>
+    </form>
+  </div>
+{% endblock %}

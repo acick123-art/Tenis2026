@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Turnaje — Tenis2026{% endblock %}
+{% block content %}
+  <h1>Turnaje</h1>
+  <p><a class="btn" href="{{ url_for('tournaments.new_tournament') }}">+ Nový turnaj</a></p>
+
+  <div class="card">
+    {% if tournaments %}
+      <table>
+        <thead><tr><th>Název</th><th>Datum</th><th>Stav</th><th></th></tr></thead>
+        <tbody>
+          {% for t in tournaments %}
+            <tr>
+              <td><a href="{{ url_for('tournaments.show_tournament', tournament_id=t.id) }}">{{ t.name }}</a></td>
+              <td>{{ t.event_date }}</td>
+              <td><span class="status-badge status-{{ t.status }}">{{ t.status }}</span></td>
+              <td>
+                <form class="inline" method="post" action="{{ url_for('tournaments.delete_tournament', tournament_id=t.id) }}"
+                      onsubmit="return confirm('Opravdu smazat turnaj {{ t.name }}?');">
+                  <button class="btn btn-danger btn-small" type="submit">Smazat</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>Zatím žádné turnaje.</p>
+    {% endif %}
+  </div>
+{% endblock %}
