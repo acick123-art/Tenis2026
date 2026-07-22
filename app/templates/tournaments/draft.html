@@ -21,6 +21,7 @@
               <td>
                 <form class="inline" method="post"
                       action="{{ url_for('tournaments.delete_entry', tournament_id=tournament.id, entry_id=entry.id) }}">
+                  {{ csrf_field() }}
                   <button class="btn btn-danger btn-small" type="submit">Odebrat</button>
                 </form>
               </td>
@@ -33,6 +34,7 @@
     {% endif %}
 
     <form method="post" action="{{ url_for('tournaments.add_entry', tournament_id=tournament.id) }}" style="margin-top:1rem;">
+      {{ csrf_field() }}
       {% if available_players|length >= (2 if tournament.is_doubles else 1) %}
         {% if tournament.is_doubles %}
           <label for="player_id">Hráč 1</label>
@@ -70,6 +72,7 @@
     <p>Nasazení určuje pořadí v pavouku (1 = nejvyšší nasazení). Po vygenerování už nelze přihlášky měnit.</p>
     <form method="post" action="{{ url_for('tournaments.generate_bracket', tournament_id=tournament.id) }}"
           onsubmit="return confirm('Vygenerovat pavouk pro {{ tournament.entries|length }} {{ "týmů" if tournament.is_doubles else "hráčů" }}?');">
+      {{ csrf_field() }}
       <button class="btn" type="submit" {% if tournament.entries|length < 2 %}disabled{% endif %}>
         Vygenerovat pavouk
       </button>

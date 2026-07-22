@@ -18,6 +18,7 @@
               <td>
                 <form class="inline" method="post" action="{{ url_for('tournaments.delete_tournament', tournament_id=t.id) }}"
                       onsubmit="return confirm('Opravdu smazat turnaj {{ t.name }}?');">
+                  {{ csrf_field() }}
                   <button class="btn btn-danger btn-small" type="submit">Smazat</button>
                 </form>
               </td>

@@ -1,6 +1,50 @@
 from datetime import date
 
+from flask_login import UserMixin
+from werkzeug.security import check_password_hash, generate_password_hash
+
 from app.extensions import db
+
+
+class User(UserMixin, db.Model):
+    __tablename__ = "users"
+
+    ROLE_ADMIN = "admin"
+    ROLE_EDITOR = "editor"
+    ROLE_REFEREE = "rozhodci"
+    ROLES = (ROLE_ADMIN, ROLE_EDITOR, ROLE_REFEREE)
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    role = db.Column(db.String(20), nullable=False)
+    first_name = db.Column(db.String(120), nullable=False, default="")
+    last_name = db.Column(db.String(120), nullable=False, default="")
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
+    @property
+    def full_name(self):
+        return f"{self.first_name} {self.last_name}".strip() or self.username
+
+    @property
+    def is_admin(self):
+        return self.role == self.ROLE_ADMIN
+
+    @property
+    def is_editor(self):
+        return self.role == self.ROLE_EDITOR
+
+    @property
+    def is_referee(self):
+        return self.role == self.ROLE_REFEREE
+
+    def __repr__(self):
+        return f"<User {self.username} ({self.role})>"
 
 
 class Player(db.Model):

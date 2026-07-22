@@ -33,6 +33,7 @@
             {% if match.is_ready %}
               <form class="match-form" method="post"
                     action="{{ url_for('tournaments.record_result', tournament_id=tournament.id, match_id=match.id) }}">
+                {{ csrf_field() }}
                 <select name="winner_entry_id" required>
                   <option value="">Vítěz…</option>
                   <option value="{{ match.entry1_id }}">{{ match.entry1.display_name }}</option>

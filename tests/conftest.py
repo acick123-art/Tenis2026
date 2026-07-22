@@ -9,6 +9,7 @@ def app():
     application = create_app({
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
         "TESTING": True,
+        "WTF_CSRF_ENABLED": False,
     })
     with application.app_context():
         yield application

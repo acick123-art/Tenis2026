@@ -35,6 +35,11 @@ body {
   text-decoration: none;
 }
 
+.site-header nav {
+  display: flex;
+  align-items: center;
+}
+
 .site-header nav a {
   color: var(--accent-contrast);
   text-decoration: none;
@@ -43,6 +48,22 @@ body {
 }
 
 .site-header nav a:hover { text-decoration: underline; }
+
+.site-header nav .nav-user {
+  margin-left: 1.25rem;
+  opacity: 0.9;
+  font-size: 0.9rem;
+}
+
+.site-header nav form.inline {
+  margin-left: 0.6rem;
+}
+
+.field-error {
+  color: var(--error);
+  font-size: 0.85rem;
+  margin: -0.75rem 0 0.75rem;
+}
 
 .container {
   max-width: 960px;

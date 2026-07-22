@@ -1,8 +1,11 @@
 import os
 
+import click
 from flask import Flask
+from flask_wtf.csrf import generate_csrf
+from markupsafe import Markup
 
-from app.extensions import db
+from app.extensions import csrf, db, login_manager
 
 
 def create_app(config_overrides=None):
@@ -18,16 +21,27 @@ def create_app(config_overrides=None):
 
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)
+    csrf.init_app(app)
+    login_manager.init_app(app)
+    login_manager.login_view = "auth.login"
+    login_manager.login_message = "Pro přístup se prosím přihlas."
 
+    from app import models  # noqa: F401  (ensure models are registered before create_all)
+    from app.models import User
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        return db.session.get(User, int(user_id))
+
+    from app.routes.auth import auth_bp
     from app.routes.players import players_bp
     from app.routes.tournaments import tournaments_bp
     from app.routes.rankings import rankings_bp
 
+    app.register_blueprint(auth_bp)
     app.register_blueprint(players_bp)
     app.register_blueprint(tournaments_bp)
     app.register_blueprint(rankings_bp)
-
-    from app import models  # noqa: F401  (ensure models are registered before create_all)
 
     with app.app_context():
         db.create_all()
@@ -37,5 +51,29 @@ def create_app(config_overrides=None):
         from flask import redirect, url_for
 
         return redirect(url_for("tournaments.list_tournaments"))
+
+    @app.context_processor
+    def inject_csrf_field():
+        def csrf_field():
+            return Markup(f'<input type="hidden" name="csrf_token" value="{generate_csrf()}">')
+
+        return dict(csrf_field=csrf_field)
+
+    @app.cli.command("create-admin")
+    @click.option("--username", prompt=True)
+    @click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
+    @click.option("--first-name", default="")
+    @click.option("--last-name", default="")
+    def create_admin(username, password, first_name, last_name):
+        """Create an admin user (or promote an existing one to admin)."""
+        user = User.query.filter_by(username=username).first()
+        if user is None:
+            user = User(username=username, role=User.ROLE_ADMIN, first_name=first_name, last_name=last_name)
+            db.session.add(user)
+        else:
+            user.role = User.ROLE_ADMIN
+        user.set_password(password)
+        db.session.commit()
+        click.echo(f"Admin '{username}' je připraven.")
 
     return app

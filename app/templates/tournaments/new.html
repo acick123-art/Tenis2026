@@ -4,6 +4,7 @@
   <h1>Nový turnaj</h1>
   <div class="card">
     <form method="post">
+      {{ csrf_field() }}
       <label for="name">Název</label>
       <input type="text" id="name" name="name" value="{{ name }}" required>
 
