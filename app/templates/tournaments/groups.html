@@ -9,15 +9,30 @@
   </p>
 
   <div class="card">
-    <h2>Skupiny</h2>
-    {% for group in tournament.groups %}
+    <h2>Pořadí ve skupinách</h2>
+    {% for group in groups %}
       <h3>{{ group.name }}</h3>
-      <ul>
-        {% for entry in tournament.entries if entry.group_id == group.id %}
-          <li>{{ entry.display_name }}</li>
-        {% endfor %}
-      </ul>
+      {% set standings = standings_by_group.get(group.id, []) %}
+      <table>
+        <thead>
+          <tr><th>#</th><th>{{ "Tým" if tournament.is_doubles else "Hráč" }}</th><th>Z</th><th>V</th><th>P</th><th>Body</th><th>Rozdíl</th></tr>
+        </thead>
+        <tbody>
+          {% for row in standings %}
+            <tr {% if row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
+              <td>{{ row.rank }}</td>
+              <td>{{ row.entry.display_name }}</td>
+              <td>{{ row.matches_played }}</td>
+              <td>{{ row.wins }}</td>
+              <td>{{ row.losses }}</td>
+              <td>{{ row.points_won }}:{{ row.points_lost }}</td>
+              <td>{{ "+" if row.point_diff >= 0 else "" }}{{ row.point_diff }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     {% endfor %}
+    <p class="match-score">Zvýrazněné řádky postupují do pavouku (top {{ tournament.advance_per_group or 2 }} z každé skupiny).</p>
   </div>
 
   <div class="card">
@@ -60,4 +75,20 @@
       {% endif %}
     {% endfor %}
   </div>
+
+  {% if current_user.is_authenticated and current_user.role in ("admin", "editor") %}
+    <div class="card">
+      <h2>Generovat pavouk ze skupin</h2>
+      {% if all_group_matches_finished %}
+        <p>Do pavouku postoupí nejlepší {{ tournament.advance_per_group or 2 }} z každé skupiny podle tabulky výše.</p>
+        <form method="post" action="{{ url_for('tournaments.generate_bracket_from_groups', tournament_id=tournament.id) }}"
+              onsubmit="return confirm('Vygenerovat pavouk z výsledků skupin?');">
+          {{ csrf_field() }}
+          <button class="btn" type="submit">Vygenerovat pavouk</button>
+        </form>
+      {% else %}
+        <p>Pavouk půjde vygenerovat, až budou dohrané všechny zápasy ve skupinách.</p>
+      {% endif %}
+    </div>
+  {% endif %}
 {% endblock %}

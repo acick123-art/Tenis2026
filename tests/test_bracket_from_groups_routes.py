@@ -1,0 +1,54 @@
+from app.extensions import db
+from app.models import Group, Match, MatchSet, Player, Tournament
+
+
+def test_generate_bracket_from_groups_via_http(admin_client, app):
+    client = admin_client
+    client.post("/tournaments/new", data={"name": "GroupsToBracket", "event_date": "", "format": "singles"})
+    tournament = Tournament.query.filter_by(name="GroupsToBracket").first()
+
+    for name in ["A1", "A2", "B1", "B2"]:
+        client.post("/players/new", data={"name": name, "email": ""})
+    players = {p.name: p for p in Player.query.all()}
+
+    client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Court 1"})
+    client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Group A"})
+    client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Group B"})
+    group_a = Group.query.filter_by(tournament_id=tournament.id, name="Group A").first()
+    group_b = Group.query.filter_by(tournament_id=tournament.id, name="Group B").first()
+
+    client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players["A1"].id, "group_id": group_a.id})
+    client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players["A2"].id, "group_id": group_a.id})
+    client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players["B1"].id, "group_id": group_b.id})
+    client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players["B2"].id, "group_id": group_b.id})
+
+    client.post(f"/tournaments/{tournament.id}/groups/schedule")
+    db.session.refresh(tournament)
+    assert tournament.status == Tournament.STATUS_GROUP_STAGE
+
+    # too early - group matches not finished yet
+    resp = client.post(f"/tournaments/{tournament.id}/bracket/from-groups", follow_redirects=True)
+    db.session.refresh(tournament)
+    assert tournament.status == Tournament.STATUS_GROUP_STAGE
+
+    for match in Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP).all():
+        db.session.add(MatchSet(match_id=match.id, set_number=1, entry1_points=6, entry2_points=2, winner_entry_id=match.entry1_id))
+        match.winner_entry_id = match.entry1_id
+    db.session.commit()
+
+    view = client.get(f"/tournaments/{tournament.id}")
+    assert view.status_code == 200
+    assert b"Po\xc5\x99ad\xc3\xad ve skupin\xc3\xa1ch" in view.data
+
+    resp = client.post(f"/tournaments/{tournament.id}/bracket/from-groups")
+    assert resp.status_code == 302
+
+    db.session.refresh(tournament)
+    assert tournament.status == Tournament.STATUS_IN_PROGRESS
+    # advance_per_group defaults to 2, and each 2-player group only has 2 entries,
+    # so all 4 entries qualify -> semis + final
+    assert tournament.total_rounds == 2
+
+    bracket_view = client.get(f"/tournaments/{tournament.id}")
+    assert bracket_view.status_code == 200
+    assert "Finále".encode() in bracket_view.data

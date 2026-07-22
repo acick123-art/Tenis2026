@@ -8,6 +8,7 @@ from app.bracket import build_bracket, advance_winner, finalize_tournament, is_t
 from app.extensions import db
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, User
 from app.round_robin import build_group_schedule
+from app.standings import compute_standings, seed_bracket_from_groups
 
 tournaments_bp = Blueprint("tournaments", __name__, url_prefix="/tournaments")
 
@@ -76,16 +77,26 @@ def show_tournament(tournament_id):
         for matches in matches_by_court.values():
             matches.sort(key=lambda m: m.order_in_court)
         courts = sorted(tournament.courts, key=lambda c: c.name)
+        groups = sorted(tournament.groups, key=lambda g: g.name)
+        standings_by_group = {group.id: compute_standings(group) for group in groups}
+        all_group_matches_finished = not any(
+            m.phase == Match.PHASE_GROUP and m.winner_entry_id is None for m in tournament.matches
+        )
 
         return render_template(
             "tournaments/groups.html",
             tournament=tournament,
             courts=courts,
+            groups=groups,
             matches_by_court=matches_by_court,
+            standings_by_group=standings_by_group,
+            all_group_matches_finished=all_group_matches_finished,
         )
 
     rounds = {}
     for match in tournament.matches:
+        if match.phase != Match.PHASE_BRACKET:
+            continue
         rounds.setdefault(match.round, []).append(match)
     for matches in rounds.values():
         matches.sort(key=lambda m: m.slot)
@@ -291,6 +302,25 @@ def generate_group_schedule(tournament_id):
 
     db.session.commit()
     flash("Rozpis skupinové fáze byl vygenerován.", "success")
+    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+
+@tournaments_bp.route("/<int:tournament_id>/bracket/from-groups", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def generate_bracket_from_groups(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status != Tournament.STATUS_GROUP_STAGE:
+        abort(400, "Turnaj není ve skupinové fázi.")
+
+    try:
+        seed_bracket_from_groups(tournament)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+    db.session.commit()
+    flash("Pavouk byl vygenerován z výsledků skupin.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
 
