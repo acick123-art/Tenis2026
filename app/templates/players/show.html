@@ -9,12 +9,17 @@
     <h2>Historie turnajů</h2>
     {% if results %}
       <table>
-        <thead><tr><th>Turnaj</th><th>Datum</th><th>Umístění</th><th>Body</th></tr></thead>
+        <thead><tr><th>Turnaj</th><th>Datum</th><th>Parťák</th><th>Umístění</th><th>Body</th></tr></thead>
         <tbody>
           {% for result in results %}
             <tr>
               <td><a href="{{ url_for('tournaments.show_tournament', tournament_id=result.tournament.id) }}">{{ result.tournament.name }}</a></td>
               <td>{{ result.tournament.event_date }}</td>
+              <td>
+                {% if result.partner %}
+                  <a href="{{ url_for('players.show_player', player_id=result.partner_id) }}">{{ result.partner.name }}</a>
+                {% else %}—{% endif %}
+              </td>
               <td>{{ result.placement }}</td>
               <td>{{ result.points }}</td>
             </tr>

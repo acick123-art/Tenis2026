@@ -1,4 +1,9 @@
-"""Single-elimination bracket generation, winner propagation and scoring."""
+"""Single-elimination bracket generation, winner propagation and scoring.
+
+The bracket operates on TournamentEntry rows ("competitors") rather than
+Player rows directly, since a competitor is a single player in a singles
+tournament but a two-player team in a doubles tournament.
+"""
 
 from app.extensions import db
 from app.models import Match, PlayerTournamentResult, Tournament
@@ -6,7 +11,7 @@ from app.models import Match, PlayerTournamentResult, Tournament
 CHAMPION_POINTS = 100
 CHAMPION_PLACEMENT = "Champion"
 
-# Keyed by "rounds before the final" a losing player was eliminated in:
+# Keyed by "rounds before the final" a losing competitor was eliminated in:
 # 0 = lost the final (Runner-up), 1 = lost the semifinal, etc.
 POINTS_BY_ROUNDS_BEFORE_FINAL = {
     0: 60,   # Runner-up (lost the final)
@@ -45,11 +50,11 @@ def generate_seeding(size):
     return seeds
 
 
-def build_bracket(tournament, players):
-    """Create all Match rows for a tournament given players ordered by seed (best first)."""
-    n = len(players)
+def build_bracket(tournament, entries):
+    """Create all Match rows for a tournament given entries ordered by seed (best first)."""
+    n = len(entries)
     if n < 2:
-        raise ValueError("A bracket needs at least 2 players")
+        raise ValueError("A bracket needs at least 2 entries")
 
     size = next_power_of_two(n)
     total_rounds = size.bit_length() - 1
@@ -57,21 +62,21 @@ def build_bracket(tournament, players):
     tournament.status = Tournament.STATUS_IN_PROGRESS
 
     seeding = generate_seeding(size)
-    seed_to_player = {i + 1: players[i] for i in range(n)}
-    bracket_slots = [seed_to_player.get(seed) for seed in seeding]
+    seed_to_entry = {i + 1: entries[i] for i in range(n)}
+    bracket_slots = [seed_to_entry.get(seed) for seed in seeding]
 
     with db.session.no_autoflush:
         round1_matches = []
         for slot in range(size // 2):
-            p1 = bracket_slots[2 * slot]
-            p2 = bracket_slots[2 * slot + 1]
+            e1 = bracket_slots[2 * slot]
+            e2 = bracket_slots[2 * slot + 1]
             match = Match(
                 tournament=tournament,
                 round=1,
                 slot=slot,
-                player1_id=p1.id if p1 else None,
-                player2_id=p2.id if p2 else None,
-                is_bye=(p1 is None) != (p2 is None),
+                entry1_id=e1.id if e1 else None,
+                entry2_id=e2.id if e2 else None,
+                is_bye=(e1 is None) != (e2 is None),
             )
             round1_matches.append(match)
         db.session.add_all(round1_matches)
@@ -84,8 +89,8 @@ def build_bracket(tournament, players):
 
     for match in round1_matches:
         if match.is_bye:
-            winner_id = match.player1_id or match.player2_id
-            advance_winner(tournament, match, winner_id)
+            winner_entry_id = match.entry1_id or match.entry2_id
+            advance_winner(tournament, match, winner_entry_id)
 
 
 def _get_match(tournament, round_number, slot):
@@ -95,9 +100,9 @@ def _get_match(tournament, round_number, slot):
     return None
 
 
-def advance_winner(tournament, match, winner_id):
+def advance_winner(tournament, match, winner_entry_id):
     """Record the winner of `match` and, unless it's the final, seed them into the next round."""
-    match.winner_id = winner_id
+    match.winner_entry_id = winner_entry_id
 
     if match.round == tournament.total_rounds:
         return
@@ -107,31 +112,31 @@ def advance_winner(tournament, match, winner_id):
         return
 
     if match.slot % 2 == 0:
-        next_match.player1_id = winner_id
+        next_match.entry1_id = winner_entry_id
     else:
-        next_match.player2_id = winner_id
+        next_match.entry2_id = winner_entry_id
 
 
 def is_tournament_complete(tournament):
     final = _get_match(tournament, tournament.total_rounds, 0)
-    return final is not None and final.winner_id is not None
+    return final is not None and final.winner_entry_id is not None
 
 
 def _determine_placements(tournament):
     total_rounds = tournament.total_rounds
-    champion_id = None
-    exit_round = {}  # player_id -> round number in which they were eliminated
+    champion_entry_id = None
+    exit_round = {}  # entry_id -> round number in which they were eliminated
 
     for match in tournament.matches:
-        if match.winner_id is None or match.loser_id is None:
-            if match.round == tournament.total_rounds and match.winner_id is not None:
-                champion_id = match.winner_id
+        if match.winner_entry_id is None or match.loser_entry_id is None:
+            if match.round == tournament.total_rounds and match.winner_entry_id is not None:
+                champion_entry_id = match.winner_entry_id
             continue
         if match.round == total_rounds:
-            champion_id = match.winner_id
-        exit_round[match.loser_id] = match.round
+            champion_entry_id = match.winner_entry_id
+        exit_round[match.loser_entry_id] = match.round
 
-    return champion_id, exit_round
+    return champion_entry_id, exit_round
 
 
 def points_for_rounds_before_final(rounds_before_final):
@@ -142,30 +147,45 @@ def placement_name(rounds_before_final):
     return PLACEMENT_NAMES.get(rounds_before_final, DEFAULT_PLACEMENT_NAME)
 
 
+def _result_rows_for_entry(tournament, entry, placement, points):
+    """A team entry credits the placement/points to every player on the team."""
+    rows = [PlayerTournamentResult(
+        tournament_id=tournament.id,
+        player_id=entry.player_id,
+        partner_id=entry.partner_id,
+        placement=placement,
+        points=points,
+    )]
+    if entry.partner_id:
+        rows.append(PlayerTournamentResult(
+            tournament_id=tournament.id,
+            player_id=entry.partner_id,
+            partner_id=entry.player_id,
+            placement=placement,
+            points=points,
+        ))
+    return rows
+
+
 def finalize_tournament(tournament):
     """Compute placements/points for every entrant once the final has a winner."""
-    champion_id, exit_round = _determine_placements(tournament)
+    champion_entry_id, exit_round = _determine_placements(tournament)
     total_rounds = tournament.total_rounds
+    entries_by_id = {entry.id: entry for entry in tournament.entries}
 
     PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).delete()
 
     results = []
-    if champion_id is not None:
-        results.append(PlayerTournamentResult(
-            tournament_id=tournament.id,
-            player_id=champion_id,
-            placement=CHAMPION_PLACEMENT,
-            points=CHAMPION_POINTS,
-        ))
+    if champion_entry_id is not None:
+        champion_entry = entries_by_id[champion_entry_id]
+        results.extend(_result_rows_for_entry(tournament, champion_entry, CHAMPION_PLACEMENT, CHAMPION_POINTS))
 
-    for player_id, lost_round in exit_round.items():
+    for entry_id, lost_round in exit_round.items():
+        entry = entries_by_id[entry_id]
         rounds_before_final = total_rounds - lost_round
-        results.append(PlayerTournamentResult(
-            tournament_id=tournament.id,
-            player_id=player_id,
-            placement=placement_name(rounds_before_final),
-            points=points_for_rounds_before_final(rounds_before_final),
-        ))
+        placement = placement_name(rounds_before_final)
+        points = points_for_rounds_before_final(rounds_before_final)
+        results.extend(_result_rows_for_entry(tournament, entry, placement, points))
 
     db.session.add_all(results)
     tournament.status = Tournament.STATUS_COMPLETED

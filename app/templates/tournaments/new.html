@@ -10,6 +10,12 @@
       <label for="event_date">Datum</label>
       <input type="date" id="event_date" name="event_date" value="{{ event_date }}">
 
+      <label for="format">Formát</label>
+      <select id="format" name="format" class="field">
+        <option value="singles" {% if format == "singles" %}selected{% endif %}>Dvouhra</option>
+        <option value="doubles" {% if format == "doubles" %}selected{% endif %}>Čtyřhra</option>
+      </select>
+
       <button class="btn" type="submit">Vytvořit</button>
       <a class="btn btn-secondary" href="{{ url_for('tournaments.list_tournaments') }}">Zrušit</a>
     </form>

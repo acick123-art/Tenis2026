@@ -88,7 +88,7 @@ th { color: var(--muted); font-weight: 600; font-size: 0.85rem; text-transform: 
 form.inline { display: inline; }
 
 label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
-input[type=text], input[type=email], input[type=date] {
+input[type=text], input[type=email], input[type=date], select.field {
   width: 100%;
   padding: 0.5rem;
   border: 1px solid var(--border);
@@ -96,6 +96,16 @@ input[type=text], input[type=email], input[type=date] {
   margin-bottom: 1rem;
   background: var(--card);
   color: var(--fg);
+}
+
+.format-badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: #e6eef5;
+  color: #2a5b82;
 }
 
 .status-badge {

@@ -12,7 +12,10 @@ class Player(db.Model):
     created_at = db.Column(db.Date, default=date.today, nullable=False)
 
     results = db.relationship(
-        "PlayerTournamentResult", back_populates="player", cascade="all, delete-orphan"
+        "PlayerTournamentResult",
+        back_populates="player",
+        cascade="all, delete-orphan",
+        foreign_keys="PlayerTournamentResult.player_id",
     )
 
     @property
@@ -30,10 +33,15 @@ class Tournament(db.Model):
     STATUS_IN_PROGRESS = "in_progress"
     STATUS_COMPLETED = "completed"
 
+    FORMAT_SINGLES = "singles"
+    FORMAT_DOUBLES = "doubles"
+    FORMATS = (FORMAT_SINGLES, FORMAT_DOUBLES)
+
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(200), nullable=False)
     event_date = db.Column(db.Date, default=date.today, nullable=False)
     status = db.Column(db.String(20), default=STATUS_DRAFT, nullable=False)
+    format = db.Column(db.String(20), default=FORMAT_SINGLES, nullable=False)
     total_rounds = db.Column(db.Integer, nullable=True)
 
     entries = db.relationship(
@@ -48,6 +56,10 @@ class Tournament(db.Model):
         "PlayerTournamentResult", back_populates="tournament", cascade="all, delete-orphan",
     )
 
+    @property
+    def is_doubles(self):
+        return self.format == self.FORMAT_DOUBLES
+
     def matches_in_round(self, round_number):
         return [m for m in self.matches if m.round == round_number]
 
@@ -56,19 +68,37 @@ class Tournament(db.Model):
 
 
 class TournamentEntry(db.Model):
+    """A single competitor in a tournament's bracket: one player (singles)
+    or a pair of players forming a team (doubles)."""
+
     __tablename__ = "tournament_entries"
 
     id = db.Column(db.Integer, primary_key=True)
     tournament_id = db.Column(db.Integer, db.ForeignKey("tournaments.id"), nullable=False)
     player_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=False)
+    partner_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
     seed = db.Column(db.Integer, nullable=False)
 
     tournament = db.relationship("Tournament", back_populates="entries")
-    player = db.relationship("Player")
+    player = db.relationship("Player", foreign_keys=[player_id])
+    partner = db.relationship("Player", foreign_keys=[partner_id])
 
     __table_args__ = (
         db.UniqueConstraint("tournament_id", "player_id", name="uq_entry_player"),
     )
+
+    @property
+    def player_ids(self):
+        ids = [self.player_id]
+        if self.partner_id:
+            ids.append(self.partner_id)
+        return ids
+
+    @property
+    def display_name(self):
+        if self.partner:
+            return f"{self.player.name} / {self.partner.name}"
+        return self.player.name
 
 
 class Match(db.Model):
@@ -79,16 +109,16 @@ class Match(db.Model):
     round = db.Column(db.Integer, nullable=False)  # 1 = first round, total_rounds = final
     slot = db.Column(db.Integer, nullable=False)  # position within the round, 0-indexed
 
-    player1_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
-    player2_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
-    winner_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
+    entry1_id = db.Column(db.Integer, db.ForeignKey("tournament_entries.id"), nullable=True)
+    entry2_id = db.Column(db.Integer, db.ForeignKey("tournament_entries.id"), nullable=True)
+    winner_entry_id = db.Column(db.Integer, db.ForeignKey("tournament_entries.id"), nullable=True)
     score = db.Column(db.String(120), nullable=True)
     is_bye = db.Column(db.Boolean, default=False, nullable=False)
 
     tournament = db.relationship("Tournament", back_populates="matches")
-    player1 = db.relationship("Player", foreign_keys=[player1_id])
-    player2 = db.relationship("Player", foreign_keys=[player2_id])
-    winner = db.relationship("Player", foreign_keys=[winner_id])
+    entry1 = db.relationship("TournamentEntry", foreign_keys=[entry1_id])
+    entry2 = db.relationship("TournamentEntry", foreign_keys=[entry2_id])
+    winner = db.relationship("TournamentEntry", foreign_keys=[winner_entry_id])
 
     __table_args__ = (
         db.UniqueConstraint("tournament_id", "round", "slot", name="uq_match_position"),
@@ -96,15 +126,15 @@ class Match(db.Model):
 
     @property
     def is_ready(self):
-        return self.player1_id is not None and self.player2_id is not None and self.winner_id is None
+        return self.entry1_id is not None and self.entry2_id is not None and self.winner_entry_id is None
 
     @property
-    def loser_id(self):
-        if self.winner_id is None:
+    def loser_entry_id(self):
+        if self.winner_entry_id is None:
             return None
-        if self.winner_id == self.player1_id:
-            return self.player2_id
-        return self.player1_id
+        if self.winner_entry_id == self.entry1_id:
+            return self.entry2_id
+        return self.entry1_id
 
 
 class PlayerTournamentResult(db.Model):
@@ -113,11 +143,13 @@ class PlayerTournamentResult(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     tournament_id = db.Column(db.Integer, db.ForeignKey("tournaments.id"), nullable=False)
     player_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=False)
+    partner_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
     placement = db.Column(db.String(50), nullable=False)  # e.g. "Champion", "Runner-up", "Semifinalist"
     points = db.Column(db.Integer, nullable=False)
 
     tournament = db.relationship("Tournament", back_populates="results")
-    player = db.relationship("Player", back_populates="results")
+    player = db.relationship("Player", back_populates="results", foreign_keys=[player_id])
+    partner = db.relationship("Player", foreign_keys=[partner_id])
 
     __table_args__ = (
         db.UniqueConstraint("tournament_id", "player_id", name="uq_result_player"),

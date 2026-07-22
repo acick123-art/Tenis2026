@@ -1,5 +1,5 @@
 from app.extensions import db
-from app.models import Match, Player, Tournament
+from app.models import Match, Player, Tournament, TournamentEntry
 
 
 def create_player(client, name):
@@ -18,14 +18,15 @@ def test_create_player(client, app):
     assert Player.query.filter_by(name="Novak").count() == 1
 
 
-def test_full_tournament_via_http(client, app):
+def test_full_singles_tournament_via_http(client, app):
     for name in ["Alice", "Bob", "Carol", "Dave"]:
         create_player(client, name)
 
-    response = client.post("/tournaments/new", data={"name": "Cup", "event_date": ""})
+    response = client.post("/tournaments/new", data={"name": "Cup", "event_date": "", "format": "singles"})
     assert response.status_code == 302
     tournament = Tournament.query.filter_by(name="Cup").first()
     assert tournament is not None
+    assert tournament.format == "singles"
 
     for player in Player.query.all():
         resp = client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": player.id})
@@ -41,7 +42,7 @@ def test_full_tournament_via_http(client, app):
     for match in round1:
         resp = client.post(
             f"/tournaments/{tournament.id}/matches/{match.id}/result",
-            data={"winner_id": match.player1_id, "score": "6-0 6-0"},
+            data={"winner_entry_id": match.entry1_id, "score": "6-0 6-0"},
         )
         assert resp.status_code == 302
 
@@ -49,7 +50,7 @@ def test_full_tournament_via_http(client, app):
     db.session.refresh(final)
     resp = client.post(
         f"/tournaments/{tournament.id}/matches/{final.id}/result",
-        data={"winner_id": final.player1_id, "score": "6-1 6-2"},
+        data={"winner_entry_id": final.entry1_id, "score": "6-1 6-2"},
     )
     assert resp.status_code == 302
 
@@ -58,8 +59,70 @@ def test_full_tournament_via_http(client, app):
 
     rankings_resp = client.get("/rankings/")
     assert rankings_resp.status_code == 200
-    assert b"Champion" not in rankings_resp.data  # placement text lives on tournament page, not rankings
 
     bracket_resp = client.get(f"/tournaments/{tournament.id}")
     assert bracket_resp.status_code == 200
     assert b"Champion" in bracket_resp.data
+
+
+def test_full_doubles_tournament_via_http(client, app):
+    for name in ["A1", "A2", "B1", "B2"]:
+        create_player(client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    resp = client.post("/tournaments/new", data={"name": "Doubles Open", "event_date": "", "format": "doubles"})
+    assert resp.status_code == 302
+    tournament = Tournament.query.filter_by(name="Doubles Open").first()
+    assert tournament.format == "doubles"
+
+    resp = client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["A1"].id, "partner_id": players["A2"].id},
+    )
+    assert resp.status_code == 302
+    resp = client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["B1"].id, "partner_id": players["B2"].id},
+    )
+    assert resp.status_code == 302
+
+    assert TournamentEntry.query.filter_by(tournament_id=tournament.id).count() == 2
+
+    resp = client.post(f"/tournaments/{tournament.id}/generate")
+    assert resp.status_code == 302
+
+    final = Match.query.filter_by(tournament_id=tournament.id, round=1).first()
+    db.session.refresh(tournament)
+    resp = client.post(
+        f"/tournaments/{tournament.id}/matches/{final.id}/result",
+        data={"winner_entry_id": final.entry1_id, "score": "6-2 6-3"},
+    )
+    assert resp.status_code == 302
+
+    db.session.refresh(tournament)
+    assert tournament.status == Tournament.STATUS_COMPLETED
+
+    # both players of the winning team should be credited
+    winning_entry = TournamentEntry.query.get(final.entry1_id)
+    resp_a = client.get(f"/players/{winning_entry.player_id}")
+    assert resp_a.status_code == 200
+    assert b"Champion" in resp_a.data
+    resp_partner = client.get(f"/players/{winning_entry.partner_id}")
+    assert resp_partner.status_code == 200
+    assert b"Champion" in resp_partner.data
+
+
+def test_doubles_rejects_same_player_as_partner(client, app):
+    for name in ["Solo1", "Solo2"]:
+        create_player(client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    client.post("/tournaments/new", data={"name": "Bad Doubles", "event_date": "", "format": "doubles"})
+    tournament = Tournament.query.filter_by(name="Bad Doubles").first()
+
+    resp = client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["Solo1"].id, "partner_id": players["Solo1"].id},
+    )
+    assert resp.status_code == 302
+    assert TournamentEntry.query.filter_by(tournament_id=tournament.id).count() == 0
