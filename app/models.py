@@ -88,6 +88,11 @@ class Tournament(db.Model):
     format = db.Column(db.String(20), default=FORMAT_SINGLES, nullable=False)
     total_rounds = db.Column(db.Integer, nullable=True)
 
+    # Group (round-robin) stage configuration - both nullable: a tournament
+    # can skip the group stage entirely and go straight to the bracket.
+    num_groups = db.Column(db.Integer, nullable=True)
+    advance_per_group = db.Column(db.Integer, nullable=True, default=2)
+
     entries = db.relationship(
         "TournamentEntry", back_populates="tournament", cascade="all, delete-orphan",
         order_by="TournamentEntry.seed",
@@ -99,16 +104,67 @@ class Tournament(db.Model):
     results = db.relationship(
         "PlayerTournamentResult", back_populates="tournament", cascade="all, delete-orphan",
     )
+    groups = db.relationship(
+        "Group", back_populates="tournament", cascade="all, delete-orphan",
+        order_by="Group.name",
+    )
+    courts = db.relationship(
+        "Court", back_populates="tournament", cascade="all, delete-orphan",
+        order_by="Court.name",
+    )
 
     @property
     def is_doubles(self):
         return self.format == self.FORMAT_DOUBLES
+
+    @property
+    def has_group_stage(self):
+        return bool(self.groups)
 
     def matches_in_round(self, round_number):
         return [m for m in self.matches if m.round == round_number]
 
     def __repr__(self):
         return f"<Tournament {self.name}>"
+
+
+class Group(db.Model):
+    """A round-robin group ('skupina') within a tournament's group stage."""
+
+    __tablename__ = "groups"
+
+    id = db.Column(db.Integer, primary_key=True)
+    tournament_id = db.Column(db.Integer, db.ForeignKey("tournaments.id"), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+
+    tournament = db.relationship("Tournament", back_populates="groups")
+    entries = db.relationship("TournamentEntry", back_populates="group")
+
+    __table_args__ = (
+        db.UniqueConstraint("tournament_id", "name", name="uq_group_name"),
+    )
+
+    def __repr__(self):
+        return f"<Group {self.name}>"
+
+
+class Court(db.Model):
+    """A physical court ('kurt') that matches of a tournament are played on."""
+
+    __tablename__ = "courts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    tournament_id = db.Column(db.Integer, db.ForeignKey("tournaments.id"), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+
+    tournament = db.relationship("Tournament", back_populates="courts")
+
+    __table_args__ = (
+        db.UniqueConstraint("tournament_id", "name", name="uq_court_name"),
+    )
+
+    def __repr__(self):
+        return f"<Court {self.name}>"
 
 
 class TournamentEntry(db.Model):
@@ -122,10 +178,12 @@ class TournamentEntry(db.Model):
     player_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=False)
     partner_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
     seed = db.Column(db.Integer, nullable=False)
+    group_id = db.Column(db.Integer, db.ForeignKey("groups.id"), nullable=True)
 
     tournament = db.relationship("Tournament", back_populates="entries")
     player = db.relationship("Player", foreign_keys=[player_id])
     partner = db.relationship("Player", foreign_keys=[partner_id])
+    group = db.relationship("Group", back_populates="entries")
 
     __table_args__ = (
         db.UniqueConstraint("tournament_id", "player_id", name="uq_entry_player"),

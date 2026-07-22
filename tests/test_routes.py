@@ -12,13 +12,20 @@ def test_index_redirects_to_tournaments(client):
     assert "/tournaments/" in response.headers["Location"]
 
 
-def test_create_player(client, app):
-    response = client.post("/players/new", data={"name": "Novak", "email": "novak@example.com"})
+def test_new_player_requires_login(client):
+    response = client.get("/players/new")
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+def test_create_player(admin_client, app):
+    response = admin_client.post("/players/new", data={"name": "Novak", "email": "novak@example.com"})
     assert response.status_code == 302
     assert Player.query.filter_by(name="Novak").count() == 1
 
 
-def test_full_singles_tournament_via_http(client, app):
+def test_full_singles_tournament_via_http(admin_client, app):
+    client = admin_client
     for name in ["Alice", "Bob", "Carol", "Dave"]:
         create_player(client, name)
 
@@ -65,7 +72,8 @@ def test_full_singles_tournament_via_http(client, app):
     assert b"Champion" in bracket_resp.data
 
 
-def test_full_doubles_tournament_via_http(client, app):
+def test_full_doubles_tournament_via_http(admin_client, app):
+    client = admin_client
     for name in ["A1", "A2", "B1", "B2"]:
         create_player(client, name)
     players = {p.name: p for p in Player.query.all()}
@@ -103,7 +111,7 @@ def test_full_doubles_tournament_via_http(client, app):
     assert tournament.status == Tournament.STATUS_COMPLETED
 
     # both players of the winning team should be credited
-    winning_entry = TournamentEntry.query.get(final.entry1_id)
+    winning_entry = db.session.get(TournamentEntry, final.entry1_id)
     resp_a = client.get(f"/players/{winning_entry.player_id}")
     assert resp_a.status_code == 200
     assert b"Champion" in resp_a.data
@@ -112,7 +120,8 @@ def test_full_doubles_tournament_via_http(client, app):
     assert b"Champion" in resp_partner.data
 
 
-def test_doubles_rejects_same_player_as_partner(client, app):
+def test_doubles_rejects_same_player_as_partner(admin_client, app):
+    client = admin_client
     for name in ["Solo1", "Solo2"]:
         create_player(client, name)
     players = {p.name: p for p in Player.query.all()}

@@ -1,12 +1,17 @@
 from datetime import date
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask_login import login_required
 
+from app.access_control import roles_required
 from app.bracket import build_bracket, advance_winner, finalize_tournament, is_tournament_complete
 from app.extensions import db
-from app.models import Match, Player, Tournament, TournamentEntry
+from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, User
 
 tournaments_bp = Blueprint("tournaments", __name__, url_prefix="/tournaments")
+
+STAFF_ROLES = (User.ROLE_ADMIN, User.ROLE_EDITOR)
+MATCH_ROLES = (User.ROLE_ADMIN, User.ROLE_EDITOR, User.ROLE_REFEREE)
 
 
 @tournaments_bp.route("/")
@@ -16,6 +21,8 @@ def list_tournaments():
 
 
 @tournaments_bp.route("/new", methods=["GET", "POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
 def new_tournament():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
@@ -78,6 +85,8 @@ def show_tournament(tournament_id):
 
 
 @tournaments_bp.route("/<int:tournament_id>/entries", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
 def add_entry(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     if tournament.status != Tournament.STATUS_DRAFT:
@@ -109,12 +118,20 @@ def add_entry(tournament_id):
         flash(f"{player.name} je v turnaji už zapsán/a.", "error")
         return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
+    group_id = request.form.get("group_id", type=int)
+    if group_id is not None:
+        group = Group.query.filter_by(id=group_id, tournament_id=tournament.id).first()
+        if group is None:
+            flash("Neplatná skupina.", "error")
+            return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
     next_seed = len(tournament.entries) + 1
     entry = TournamentEntry(
         tournament_id=tournament.id,
         player_id=player.id,
         partner_id=partner.id if partner else None,
         seed=next_seed,
+        group_id=group_id,
     )
     db.session.add(entry)
     db.session.commit()
@@ -122,7 +139,32 @@ def add_entry(tournament_id):
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
 
+@tournaments_bp.route("/<int:tournament_id>/entries/<int:entry_id>/group", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def set_entry_group(tournament_id, entry_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status != Tournament.STATUS_DRAFT:
+        abort(400, "Turnaj už byl zahájen.")
+
+    entry = TournamentEntry.query.filter_by(id=entry_id, tournament_id=tournament.id).first_or_404()
+    group_id = request.form.get("group_id", type=int)
+    if group_id:
+        group = Group.query.filter_by(id=group_id, tournament_id=tournament.id).first()
+        if group is None:
+            flash("Neplatná skupina.", "error")
+            return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+        entry.group_id = group.id
+    else:
+        entry.group_id = None
+
+    db.session.commit()
+    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+
 @tournaments_bp.route("/<int:tournament_id>/entries/<int:entry_id>/delete", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
 def delete_entry(tournament_id, entry_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     if tournament.status != Tournament.STATUS_DRAFT:
@@ -141,7 +183,85 @@ def delete_entry(tournament_id, entry_id):
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
 
+@tournaments_bp.route("/<int:tournament_id>/groups", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def add_group(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status != Tournament.STATUS_DRAFT:
+        abort(400, "Turnaj už byl zahájen.")
+
+    name = request.form.get("name", "").strip()
+    if not name:
+        flash("Název skupiny je povinný.", "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+    if Group.query.filter_by(tournament_id=tournament.id, name=name).first():
+        flash(f"Skupina „{name}“ už v turnaji existuje.", "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+    db.session.add(Group(tournament_id=tournament.id, name=name))
+    db.session.commit()
+    flash(f"Skupina „{name}“ byla přidána.", "success")
+    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+
+@tournaments_bp.route("/<int:tournament_id>/groups/<int:group_id>/delete", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def delete_group(tournament_id, group_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status != Tournament.STATUS_DRAFT:
+        abort(400, "Turnaj už byl zahájen.")
+
+    group = Group.query.filter_by(id=group_id, tournament_id=tournament.id).first_or_404()
+    db.session.delete(group)
+    db.session.commit()
+    flash(f"Skupina „{group.name}“ byla smazána.", "success")
+    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+
+@tournaments_bp.route("/<int:tournament_id>/courts", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def add_court(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status != Tournament.STATUS_DRAFT:
+        abort(400, "Turnaj už byl zahájen.")
+
+    name = request.form.get("name", "").strip()
+    if not name:
+        flash("Název kurtu je povinný.", "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+    if Court.query.filter_by(tournament_id=tournament.id, name=name).first():
+        flash(f"Kurt „{name}“ už v turnaji existuje.", "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+    db.session.add(Court(tournament_id=tournament.id, name=name))
+    db.session.commit()
+    flash(f"Kurt „{name}“ byl přidán.", "success")
+    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+
+@tournaments_bp.route("/<int:tournament_id>/courts/<int:court_id>/delete", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def delete_court(tournament_id, court_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status != Tournament.STATUS_DRAFT:
+        abort(400, "Turnaj už byl zahájen.")
+
+    court = Court.query.filter_by(id=court_id, tournament_id=tournament.id).first_or_404()
+    db.session.delete(court)
+    db.session.commit()
+    flash(f"Kurt „{court.name}“ byl smazán.", "success")
+    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+
 @tournaments_bp.route("/<int:tournament_id>/generate", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
 def generate_bracket(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     if tournament.status != Tournament.STATUS_DRAFT:
@@ -159,6 +279,8 @@ def generate_bracket(tournament_id):
 
 
 @tournaments_bp.route("/<int:tournament_id>/matches/<int:match_id>/result", methods=["POST"])
+@login_required
+@roles_required(*MATCH_ROLES)
 def record_result(tournament_id, match_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     match = Match.query.filter_by(id=match_id, tournament_id=tournament.id).first_or_404()
@@ -184,6 +306,8 @@ def record_result(tournament_id, match_id):
 
 
 @tournaments_bp.route("/<int:tournament_id>/delete", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
 def delete_tournament(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     db.session.delete(tournament)

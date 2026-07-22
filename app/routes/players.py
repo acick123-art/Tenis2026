@@ -1,7 +1,9 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import login_required
 
+from app.access_control import roles_required
 from app.extensions import db
-from app.models import Player
+from app.models import Player, User
 
 players_bp = Blueprint("players", __name__, url_prefix="/players")
 
@@ -14,6 +16,8 @@ def list_players():
 
 
 @players_bp.route("/new", methods=["GET", "POST"])
+@login_required
+@roles_required(User.ROLE_ADMIN, User.ROLE_EDITOR)
 def new_player():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
@@ -44,6 +48,8 @@ def show_player(player_id):
 
 
 @players_bp.route("/<int:player_id>/delete", methods=["POST"])
+@login_required
+@roles_required(User.ROLE_ADMIN, User.ROLE_EDITOR)
 def delete_player(player_id):
     player = Player.query.get_or_404(player_id)
     db.session.delete(player)
