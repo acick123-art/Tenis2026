@@ -1,0 +1,195 @@
+"""Point-by-point live scoring for a Match.
+
+A simplified "race to N points, win by margin, optional sudden-death
+tiebreak at N-N" format - the same shape the legacy PHP app used, but
+correctly implemented and configurable per tournament, and supporting more
+than one set (the legacy app only ever tracked a single set regardless of
+its own "how many sets" setting).
+
+Points are logged one at a time (Point rows) rather than only keeping an
+incrementing counter, so the referee can unambiguously undo the last point
+scored, even across a set boundary.
+
+All reads in here go through fresh queries rather than the `match.sets` /
+`match.points` relationship collections, since those can be cached stale
+mid-transaction (before commit expires them) relative to rows just flushed
+by this same function.
+"""
+
+from datetime import datetime
+
+from app.bracket import advance_winner, finalize_tournament, is_tournament_complete, retract_winner
+from app.extensions import db
+from app.models import Match, MatchSet, Point
+
+
+class ScoringError(ValueError):
+    """Raised for invalid scoring operations (bad entry, match not startable, ...)."""
+
+
+def entry_has_active_match(tournament, entry_id, exclude_match_id=None):
+    """True if `entry_id` is currently in another started-but-unfinished match."""
+    query = Match.query.filter(
+        Match.tournament_id == tournament.id,
+        Match.started.is_(True),
+        Match.winner_entry_id.is_(None),
+        db.or_(Match.entry1_id == entry_id, Match.entry2_id == entry_id),
+    )
+    if exclude_match_id is not None:
+        query = query.filter(Match.id != exclude_match_id)
+    return db.session.query(query.exists()).scalar()
+
+
+def start_match(match):
+    if not match.is_ready:
+        raise ScoringError("Zápas ještě nemá oba soupeře.")
+    if match.started:
+        raise ScoringError("Zápas už byl zahájen.")
+
+    for entry_id in (match.entry1_id, match.entry2_id):
+        if entry_has_active_match(match.tournament, entry_id, exclude_match_id=match.id):
+            raise ScoringError("Jeden ze soupeřů právě hraje jiný zápas.")
+
+    match.started = True
+
+
+def _finalized_sets(match):
+    return MatchSet.query.filter_by(match_id=match.id).order_by(MatchSet.set_number).all()
+
+
+def _current_set_number(match):
+    return MatchSet.query.filter_by(match_id=match.id).count() + 1
+
+
+def _live_points(match, set_number):
+    entry1_points = Point.query.filter_by(
+        match_id=match.id, set_number=set_number, entry_id=match.entry1_id
+    ).count()
+    entry2_points = Point.query.filter_by(
+        match_id=match.id, set_number=set_number, entry_id=match.entry2_id
+    ).count()
+    return entry1_points, entry2_points
+
+
+def get_score_summary(match):
+    sets = _finalized_sets(match)
+    current_set_number = len(sets) + 1
+    entry1_points, entry2_points = _live_points(match, current_set_number)
+    sets_won_entry1 = sum(1 for s in sets if s.winner_entry_id == match.entry1_id)
+    sets_won_entry2 = sum(1 for s in sets if s.winner_entry_id == match.entry2_id)
+
+    return {
+        "sets": [
+            {
+                "set_number": s.set_number,
+                "entry1_points": s.entry1_points,
+                "entry2_points": s.entry2_points,
+                "winner_entry_id": s.winner_entry_id,
+            }
+            for s in sets
+        ],
+        "current_set_number": current_set_number,
+        "current_entry1_points": entry1_points,
+        "current_entry2_points": entry2_points,
+        "sets_won_entry1": sets_won_entry1,
+        "sets_won_entry2": sets_won_entry2,
+        "started": match.started,
+        "finished": match.is_finished,
+        "winner_entry_id": match.winner_entry_id,
+    }
+
+
+def _set_winner(scorer_points, opponent_points, points_to_win, win_margin, tiebreak_enabled):
+    if scorer_points >= points_to_win and (scorer_points - opponent_points) >= win_margin:
+        return True
+    if tiebreak_enabled and opponent_points == points_to_win and scorer_points == points_to_win + 1:
+        return True
+    return False
+
+
+def add_point(match, entry_id):
+    if not match.started:
+        raise ScoringError("Zápas ještě nebyl zahájen.")
+    if match.is_finished:
+        raise ScoringError("Zápas je už dokončen.")
+    if entry_id not in (match.entry1_id, match.entry2_id):
+        raise ScoringError("Neplatný soupeř.")
+
+    tournament = match.tournament
+    set_number = _current_set_number(match)
+
+    point = Point(match_id=match.id, set_number=set_number, entry_id=entry_id, created_at=datetime.utcnow())
+    db.session.add(point)
+    db.session.flush()
+
+    entry1_points, entry2_points = _live_points(match, set_number)
+    scorer_points = entry1_points if entry_id == match.entry1_id else entry2_points
+    opponent_points = entry2_points if entry_id == match.entry1_id else entry1_points
+
+    if _set_winner(scorer_points, opponent_points, tournament.points_to_win, tournament.win_margin, tournament.tiebreak_enabled):
+        match_set = MatchSet(
+            match_id=match.id,
+            set_number=set_number,
+            entry1_points=entry1_points,
+            entry2_points=entry2_points,
+            winner_entry_id=entry_id,
+        )
+        db.session.add(match_set)
+        db.session.flush()
+
+        sets = _finalized_sets(match)
+        sets_won_entry1 = sum(1 for s in sets if s.winner_entry_id == match.entry1_id)
+        sets_won_entry2 = sum(1 for s in sets if s.winner_entry_id == match.entry2_id)
+        sets_to_win = (tournament.best_of_sets // 2) + 1
+
+        if sets_won_entry1 >= sets_to_win or sets_won_entry2 >= sets_to_win:
+            if match.phase == Match.PHASE_BRACKET:
+                advance_winner(tournament, match, entry_id)
+                if is_tournament_complete(tournament):
+                    finalize_tournament(tournament)
+            else:
+                match.winner_entry_id = entry_id
+
+    return get_score_summary(match)
+
+
+def undo_last_point(match):
+    sets_count = MatchSet.query.filter_by(match_id=match.id).count()
+    current_set_number = sets_count + 1
+
+    last_point = (
+        Point.query.filter_by(match_id=match.id, set_number=current_set_number)
+        .order_by(Point.id.desc())
+        .first()
+    )
+    if last_point is not None:
+        db.session.delete(last_point)
+        db.session.flush()
+        return get_score_summary(match)
+
+    if sets_count == 0:
+        raise ScoringError("Není co vracet.")
+
+    if match.is_finished:
+        if match.phase == Match.PHASE_BRACKET:
+            try:
+                retract_winner(match.tournament, match)
+            except ValueError as exc:
+                raise ScoringError(str(exc)) from exc
+        else:
+            match.winner_entry_id = None
+
+    last_set = MatchSet.query.filter_by(match_id=match.id).order_by(MatchSet.set_number.desc()).first()
+    db.session.delete(last_set)
+    db.session.flush()
+
+    reopened_point = (
+        Point.query.filter_by(match_id=match.id, set_number=last_set.set_number)
+        .order_by(Point.id.desc())
+        .first()
+    )
+    if reopened_point is not None:
+        db.session.delete(reopened_point)
+        db.session.flush()
+
+    return get_score_summary(match)

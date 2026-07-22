@@ -27,7 +27,7 @@
       {% set court_matches = matches_by_court.get(court.id, []) %}
       {% if court_matches %}
         <table>
-          <thead><tr><th>#</th><th>Skupina</th><th>Kolo</th><th>Zápas</th></tr></thead>
+          <thead><tr><th>#</th><th>Skupina</th><th>Kolo</th><th>Zápas</th><th>Výsledek</th><th></th></tr></thead>
           <tbody>
             {% for match in court_matches %}
               <tr>
@@ -35,6 +35,22 @@
                 <td>{{ match.group.name }}</td>
                 <td>{{ match.round }}</td>
                 <td>{{ match.entry1.display_name }} vs. {{ match.entry2.display_name }}</td>
+                <td>
+                  {% if match.is_finished %}
+                    <span class="status-badge status-completed">
+                      {{ "vítěz: " ~ match.entry1.display_name if match.winner_entry_id == match.entry1_id else "vítěz: " ~ match.entry2.display_name }}
+                    </span>
+                  {% elif match.started %}
+                    probíhá
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td>
+                  {% if not match.is_finished and current_user.is_authenticated and current_user.role in ("admin", "editor", "rozhodci") %}
+                    <a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat</a>
+                  {% endif %}
+                </td>
               </tr>
             {% endfor %}
           </tbody>

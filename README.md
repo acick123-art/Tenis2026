@@ -1,25 +1,33 @@
 # Tenis2026
 
-Turnajová aplikace pro tenis postavená na Flasku. Umožňuje spravovat hráče,
-vytvářet turnaje s pavoukem (single elimination), zapisovat výsledky zápasů
-a sledovat celkový žebříček bodů napříč turnaji.
+Turnajová aplikace pro tenis postavená na Flasku. Nahrazuje původní PHP
+aplikaci (skupinová fáze + ruční Excel pavouk) modernější verzí, která umí
+skupinovou fázi i vyřazovací pavouk vygenerovat automaticky, má
+přihlašování s rolemi a živé skórování zápasů v reálném čase.
 
 ## Funkce
 
-- **Hráči** – evidence hráčů (jméno, email).
-- **Turnaje** – vytvoření turnaje ve formátu dvouhra nebo čtyřhra,
-  přihlašování hráčů (u čtyřhry ve dvojicích tvořících tým) s nasazením
-  (seed).
+- **Role a přihlášení** – `admin`, `editor` a `rozhodci`, hesla hashovaná
+  přes Werkzeug (PBKDF2 se solí na uživatele, ne statický klíč jako
+  v originále). Veřejné (nepřihlášené) prohlížení turnajů, žebříčku
+  a rozpisů zůstává dostupné všem.
+- **Hráči a turnaje** – evidence hráčů, turnaje ve formátu dvouhra nebo
+  čtyřhra (u čtyřhry se dva hráči zapisují jako tým).
+- **Kurty a skupiny** – volitelná skupinová fáze: přiřazení týmů do skupin,
+  správa kurtů.
+- **Round-robin rozpis skupin** – automatické vygenerování rozpisu (každý s
+  každým) pro každou skupinu a rozvržení zápasů na kurty tak, aby žádný
+  tým/hráč nebyl naplánován na dva kurty současně.
 - **Pavouk** – automatické vygenerování single-elimination pavouku podle
-  standardního nasazování (1 vs. poslední, 2 vs. předposlední, ...), včetně
-  automatického doplnění volných míst (BYE) pro počty hráčů/týmů, které
-  nejsou mocninou dvou, a jejich automatického postupu do dalšího kola.
-- **Zápis výsledků** – u každého připraveného zápasu lze zvolit vítěze a
-  zapsat skóre; vítěz (hráč nebo tým) automaticky postupuje do dalšího kola.
-- **Žebříček** – po dokončení turnaje se hráčům přičtou body podle umístění
-  (vítěz 100, finalista 60, semifinalista 35, čtvrtfinalista 20, osmifinalista
-  10, dříve vypadnutí 5); u čtyřhry dostávají stejné body oba hráči týmu.
-  Celkový žebříček je vidět na stránce Žebříček.
+  standardního nasazování, včetně BYE pro počty mimo mocninu dvou a jejich
+  automatického postupu.
+- **Živé skórování** – bod po bodu s konfigurovatelnými pravidly na úrovni
+  turnaje (na kolik bodů, rozdíl, tiebreak, počet setů), s okamžitým
+  přenosem přes WebSockety (Flask-SocketIO) všem, kdo se na zápas dívají,
+  a možností vrátit poslední bod (i napříč hranicí setu nebo postupu
+  v pavouku).
+- **Žebříček** – po dokončení turnaje se hráčům přičtou body podle umístění;
+  u čtyřhry dostávají stejné body oba hráči týmu.
 
 ## Instalace a spuštění
 
@@ -55,7 +63,21 @@ aktivuješ stejným příkazem (`venv\Scripts\Activate.ps1` resp.
 `source venv/bin/activate`) – není potřeba ho znovu vytvářet.
 
 Aplikace poběží na `http://127.0.0.1:5000`. Data se ukládají do SQLite
-databáze v adresáři `instance/`.
+databáze v adresáři `instance/`. `run.py` spouští appku přes
+`socketio.run()`, což je potřeba pro fungování živého skórování.
+
+### Vytvoření prvního administrátora
+
+```bash
+flask --app run.py create-admin --username admin
+```
+
+Program se zeptá na heslo (zadá se dvakrát pro kontrolu). Přihlásit se pak
+lze přes tlačítko „Přihlásit“ v hlavičce stránky.
+
+Živá obrazovka skórování používá klienta socket.io načítaného z CDN
+(`cdn.socket.io`) – pro její použití je potřeba připojení k internetu na
+zařízení rozhodčího.
 
 ## Testy
 
@@ -69,10 +91,15 @@ pytest
 
 ```
 app/
-  models.py          SQLAlchemy modely (Player, Tournament, Match, ...)
-  bracket.py          logika generování pavouku, postupu a bodování
-  routes/              Flask blueprinty (hráči, turnaje, žebříček)
-  templates/            Jinja2 šablony
-  static/style.css      styl
-tests/                   pytest testy (bracket logika + HTTP flow)
+  models.py            SQLAlchemy modely (User, Player, Tournament, Group,
+                        Court, TournamentEntry, Match, MatchSet, Point, ...)
+  bracket.py            logika generování pavouku, postupu a bodování
+  round_robin.py         round-robin rozpis skupin + rozvržení na kurty
+  scoring_engine.py       živé skórování bod po bodu (MatchSet/Point)
+  access_control.py       roles_required dekorátor
+  sockets.py               WebSocket (Flask-SocketIO) event handlery
+  routes/                   Flask blueprinty (auth, hráči, turnaje, žebříček, skórování)
+  templates/                 Jinja2 šablony
+  static/style.css            styl
+tests/                          pytest testy
 ```

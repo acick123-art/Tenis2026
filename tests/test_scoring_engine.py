@@ -1,0 +1,266 @@
+import pytest
+
+from app.bracket import build_bracket
+from app.extensions import db
+from app.models import Match, Player, PlayerTournamentResult, Tournament, TournamentEntry
+from app.scoring_engine import ScoringError, add_point, entry_has_active_match, start_match, undo_last_point
+
+
+def make_singles_entries(tournament, n):
+    players = [Player(name=f"P{i+1}") for i in range(n)]
+    db.session.add_all(players)
+    db.session.commit()
+    entries = []
+    for i, player in enumerate(players):
+        entry = TournamentEntry(tournament_id=tournament.id, player_id=player.id, seed=i + 1)
+        db.session.add(entry)
+        entries.append(entry)
+    db.session.commit()
+    return entries
+
+
+def make_bracket_tournament(app, n=4, best_of_sets=1):
+    tournament = Tournament(name="Bracket Cup", best_of_sets=best_of_sets)
+    db.session.add(tournament)
+    db.session.commit()
+    entries = make_singles_entries(tournament, n)
+    build_bracket(tournament, entries)
+    db.session.commit()
+    return tournament, entries
+
+
+def make_group_match(app, points_to_win=6, win_margin=2, tiebreak_enabled=True, best_of_sets=1):
+    tournament = Tournament(
+        name="Group Match Cup",
+        points_to_win=points_to_win,
+        win_margin=win_margin,
+        tiebreak_enabled=tiebreak_enabled,
+        best_of_sets=best_of_sets,
+    )
+    db.session.add(tournament)
+    db.session.commit()
+    entries = make_singles_entries(tournament, 2)
+    match = Match(
+        tournament_id=tournament.id,
+        phase=Match.PHASE_GROUP,
+        round=1,
+        entry1_id=entries[0].id,
+        entry2_id=entries[1].id,
+    )
+    db.session.add(match)
+    db.session.commit()
+    return tournament, entries, match
+
+
+def test_start_match_requires_ready(app):
+    tournament, entries, match = make_group_match(app)
+    match.entry2_id = None
+    db.session.commit()
+    with pytest.raises(ScoringError):
+        start_match(match)
+
+
+def test_start_match_rejects_double_booking(app):
+    tournament, entries, match = make_group_match(app)
+    other_match = Match(
+        tournament_id=tournament.id,
+        phase=Match.PHASE_GROUP,
+        round=1,
+        entry1_id=entries[0].id,
+        entry2_id=entries[1].id,
+        started=True,
+    )
+    db.session.add(other_match)
+    db.session.commit()
+
+    assert entry_has_active_match(tournament, entries[0].id)
+    with pytest.raises(ScoringError):
+        start_match(match)
+
+
+def test_add_point_requires_started_match(app):
+    tournament, entries, match = make_group_match(app)
+    with pytest.raises(ScoringError):
+        add_point(match, entries[0].id)
+
+
+def test_race_to_points_win_by_margin(app):
+    tournament, entries, match = make_group_match(app, points_to_win=6, win_margin=2)
+    start_match(match)
+    db.session.commit()
+
+    for _ in range(6):
+        summary = add_point(match, entries[0].id)
+    db.session.commit()
+
+    assert summary["finished"] is True
+    assert summary["winner_entry_id"] == entries[0].id
+    assert summary["sets"][0] == {
+        "set_number": 1, "entry1_points": 6, "entry2_points": 0, "winner_entry_id": entries[0].id,
+    }
+
+
+def test_win_by_two_margin_enforced(app):
+    tournament, entries, match = make_group_match(app, points_to_win=6, win_margin=2)
+    start_match(match)
+    db.session.commit()
+
+    # interleave to reach 5-5, then 6-5, which is not a win yet (needs a 2-point margin)
+    for _ in range(5):
+        add_point(match, entries[0].id)
+        add_point(match, entries[1].id)
+    summary = add_point(match, entries[0].id)  # 6-5
+    db.session.commit()
+    assert summary["finished"] is False
+    assert not match.is_finished
+
+    summary = add_point(match, entries[0].id)  # 7-5, margin of 2 reached
+    assert summary["finished"] is True
+    assert summary["winner_entry_id"] == entries[0].id
+
+
+def test_tiebreak_sudden_death_at_cap(app):
+    tournament, entries, match = make_group_match(app, points_to_win=6, win_margin=2, tiebreak_enabled=True)
+    start_match(match)
+    db.session.commit()
+
+    for _ in range(6):
+        add_point(match, entries[0].id)
+        add_point(match, entries[1].id)
+    db.session.commit()
+    assert not match.is_finished  # tied 6-6, not decided yet
+
+    summary = add_point(match, entries[1].id)  # sudden death: 6-7
+    assert summary["finished"] is True
+    assert summary["winner_entry_id"] == entries[1].id
+
+
+def test_best_of_three_sets_requires_two_set_wins(app):
+    tournament, entries, match = make_group_match(app, points_to_win=6, win_margin=2, best_of_sets=3)
+    start_match(match)
+    db.session.commit()
+
+    for _ in range(6):
+        add_point(match, entries[0].id)  # set 1 to entry1
+    db.session.commit()
+    assert not match.is_finished
+    assert len(match.sets) == 1
+
+    for _ in range(6):
+        add_point(match, entries[1].id)  # set 2 to entry2
+    db.session.commit()
+    assert not match.is_finished
+    assert len(match.sets) == 2
+
+    for _ in range(6):
+        summary = add_point(match, entries[0].id)  # set 3 to entry1 -> match decided 2-1
+    db.session.commit()
+    assert summary["finished"] is True
+    assert summary["winner_entry_id"] == entries[0].id
+    assert len(match.sets) == 3
+
+
+def test_undo_within_current_set(app):
+    tournament, entries, match = make_group_match(app)
+    start_match(match)
+    db.session.commit()
+    add_point(match, entries[0].id)
+    add_point(match, entries[0].id)
+    db.session.commit()
+
+    summary = undo_last_point(match)
+    db.session.commit()
+    assert summary["current_entry1_points"] == 1
+    assert summary["current_entry2_points"] == 0
+
+
+def test_undo_reopens_previous_completed_set(app):
+    tournament, entries, match = make_group_match(app, best_of_sets=3)
+    start_match(match)
+    db.session.commit()
+    for _ in range(6):
+        add_point(match, entries[0].id)
+    db.session.commit()
+    assert len(match.sets) == 1
+
+    summary = undo_last_point(match)  # nothing in set 2 yet -> reopen set 1
+    db.session.commit()
+    assert len(match.sets) == 0
+    assert summary["current_set_number"] == 1
+    assert summary["current_entry1_points"] == 5
+    assert summary["current_entry2_points"] == 0
+
+
+def test_undo_nothing_to_undo_raises(app):
+    tournament, entries, match = make_group_match(app)
+    start_match(match)
+    db.session.commit()
+    with pytest.raises(ScoringError):
+        undo_last_point(match)
+
+
+def test_bracket_match_decision_propagates_and_finalizes(app):
+    tournament, entries = make_bracket_tournament(app, n=4)
+    round1 = tournament.matches_in_round(1)
+
+    for match in round1:
+        start_match(match)
+        db.session.commit()
+        for _ in range(6):
+            summary = add_point(match, match.entry1_id)
+        db.session.commit()
+        assert summary["finished"] is True
+
+    final = tournament.matches_in_round(2)[0]
+    assert final.is_ready
+
+    start_match(final)
+    db.session.commit()
+    for _ in range(6):
+        summary = add_point(final, final.entry1_id)
+    db.session.commit()
+
+    assert summary["finished"] is True
+    db.session.refresh(tournament)
+    assert tournament.status == Tournament.STATUS_COMPLETED
+    assert PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).count() == 4
+
+
+def test_undo_retracts_bracket_propagation_when_next_match_untouched(app):
+    tournament, entries = make_bracket_tournament(app, n=4)
+    round1 = tournament.matches_in_round(1)
+    match = round1[0]
+    start_match(match)
+    db.session.commit()
+    for _ in range(6):
+        add_point(match, match.entry1_id)
+    db.session.commit()
+
+    final = tournament.matches_in_round(2)[0]
+    assert final.entry1_id == match.entry1_id  # propagated already
+
+    undo_last_point(match)
+    db.session.commit()
+
+    assert match.winner_entry_id is None
+    db.session.refresh(final)
+    assert final.entry1_id is None  # propagation retracted
+
+
+def test_undo_blocked_when_next_match_already_started(app):
+    tournament, entries = make_bracket_tournament(app, n=4)
+    round1 = tournament.matches_in_round(1)
+
+    for match in round1:
+        start_match(match)
+        db.session.commit()
+        for _ in range(6):
+            add_point(match, match.entry1_id)
+        db.session.commit()
+
+    final = tournament.matches_in_round(2)[0]
+    start_match(final)
+    db.session.commit()
+
+    with pytest.raises(ScoringError):
+        undo_last_point(round1[0])

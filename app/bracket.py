@@ -100,6 +100,11 @@ def _get_match(tournament, round_number, slot):
     return None
 
 
+def get_match(tournament, round_number, slot):
+    """Public lookup of a bracket match by (round, slot), used by the scoring engine."""
+    return _get_match(tournament, round_number, slot)
+
+
 def advance_winner(tournament, match, winner_entry_id):
     """Record the winner of `match` and, unless it's the final, seed them into the next round."""
     match.winner_entry_id = winner_entry_id
@@ -115,6 +120,33 @@ def advance_winner(tournament, match, winner_entry_id):
         next_match.entry1_id = winner_entry_id
     else:
         next_match.entry2_id = winner_entry_id
+
+
+def retract_winner(tournament, match):
+    """Undo a previously recorded bracket winner, reverting any propagation
+    into the next round and any tournament completion it caused.
+
+    Raises ValueError if the next match already progressed (started or has
+    its own winner), since retracting would silently corrupt its state.
+    """
+    if match.winner_entry_id is None:
+        return
+
+    if match.round == tournament.total_rounds:
+        if tournament.status == Tournament.STATUS_COMPLETED:
+            PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).delete()
+            tournament.status = Tournament.STATUS_IN_PROGRESS
+    else:
+        next_match = _get_match(tournament, match.round + 1, match.slot // 2)
+        if next_match is not None:
+            if next_match.started or next_match.winner_entry_id is not None:
+                raise ValueError("Vítěz už postoupil do zápasu, který začal nebo skončil.")
+            if match.slot % 2 == 0:
+                next_match.entry1_id = None
+            else:
+                next_match.entry2_id = None
+
+    match.winner_entry_id = None
 
 
 def is_tournament_complete(tournament):

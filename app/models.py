@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -93,6 +93,13 @@ class Tournament(db.Model):
     # can skip the group stage entirely and go straight to the bracket.
     num_groups = db.Column(db.Integer, nullable=True)
     advance_per_group = db.Column(db.Integer, nullable=True, default=2)
+
+    # Scoring rules for live match scoring (a simplified "race to N points"
+    # format, not full tennis games/sets with 15-30-40-advantage).
+    points_to_win = db.Column(db.Integer, nullable=False, default=6)
+    win_margin = db.Column(db.Integer, nullable=False, default=2)
+    tiebreak_enabled = db.Column(db.Boolean, nullable=False, default=True)
+    best_of_sets = db.Column(db.Integer, nullable=False, default=1)
 
     entries = db.relationship(
         "TournamentEntry", back_populates="tournament", cascade="all, delete-orphan",
@@ -229,6 +236,7 @@ class Match(db.Model):
     winner_entry_id = db.Column(db.Integer, db.ForeignKey("tournament_entries.id"), nullable=True)
     score = db.Column(db.String(120), nullable=True)
     is_bye = db.Column(db.Boolean, default=False, nullable=False)
+    started = db.Column(db.Boolean, default=False, nullable=False)
 
     tournament = db.relationship("Tournament", back_populates="matches")
     group = db.relationship("Group")
@@ -236,6 +244,14 @@ class Match(db.Model):
     entry1 = db.relationship("TournamentEntry", foreign_keys=[entry1_id])
     entry2 = db.relationship("TournamentEntry", foreign_keys=[entry2_id])
     winner = db.relationship("TournamentEntry", foreign_keys=[winner_entry_id])
+    sets = db.relationship(
+        "MatchSet", back_populates="match", cascade="all, delete-orphan",
+        order_by="MatchSet.set_number",
+    )
+    points = db.relationship(
+        "Point", back_populates="match", cascade="all, delete-orphan",
+        order_by="Point.id",
+    )
 
     __table_args__ = (
         db.UniqueConstraint("tournament_id", "round", "slot", name="uq_match_position"),
@@ -246,12 +262,56 @@ class Match(db.Model):
         return self.entry1_id is not None and self.entry2_id is not None and self.winner_entry_id is None
 
     @property
+    def is_finished(self):
+        return self.winner_entry_id is not None
+
+    @property
     def loser_entry_id(self):
         if self.winner_entry_id is None:
             return None
         if self.winner_entry_id == self.entry1_id:
             return self.entry2_id
         return self.entry1_id
+
+
+class MatchSet(db.Model):
+    """A finalized set's result within a Match (supports best-of-N sets)."""
+
+    __tablename__ = "match_sets"
+
+    id = db.Column(db.Integer, primary_key=True)
+    match_id = db.Column(db.Integer, db.ForeignKey("matches.id"), nullable=False)
+    set_number = db.Column(db.Integer, nullable=False)
+    entry1_points = db.Column(db.Integer, nullable=False)
+    entry2_points = db.Column(db.Integer, nullable=False)
+    winner_entry_id = db.Column(db.Integer, db.ForeignKey("tournament_entries.id"), nullable=False)
+
+    match = db.relationship("Match", back_populates="sets")
+    winner = db.relationship("TournamentEntry")
+
+    __table_args__ = (
+        db.UniqueConstraint("match_id", "set_number", name="uq_matchset_number"),
+    )
+
+
+class Point(db.Model):
+    """A single point scored, part of the live/in-progress set of a Match.
+
+    Kept as an append-only log (rather than just incrementing a counter) so
+    the referee can undo the last point unambiguously, even across a set
+    boundary.
+    """
+
+    __tablename__ = "points"
+
+    id = db.Column(db.Integer, primary_key=True)
+    match_id = db.Column(db.Integer, db.ForeignKey("matches.id"), nullable=False)
+    set_number = db.Column(db.Integer, nullable=False)
+    entry_id = db.Column(db.Integer, db.ForeignKey("tournament_entries.id"), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    match = db.relationship("Match", back_populates="points")
+    entry = db.relationship("TournamentEntry")
 
 
 class PlayerTournamentResult(db.Model):

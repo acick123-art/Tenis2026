@@ -30,7 +30,8 @@
               <div class="match-score">{{ match.score }}</div>
             {% endif %}
 
-            {% if match.is_ready %}
+            {% if match.is_ready and current_user.is_authenticated and current_user.role in ("admin", "editor", "rozhodci") %}
+              <p><a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat naživo</a></p>
               <form class="match-form" method="post"
                     action="{{ url_for('tournaments.record_result', tournament_id=tournament.id, match_id=match.id) }}">
                 {{ csrf_field() }}
@@ -40,7 +41,7 @@
                   <option value="{{ match.entry2_id }}">{{ match.entry2.display_name }}</option>
                 </select>
                 <input type="text" name="score" placeholder="skóre, např. 6-4 6-2">
-                <button class="btn btn-small" type="submit">Zapsat</button>
+                <button class="btn btn-small" type="submit">Zapsat ručně</button>
               </form>
             {% endif %}
           </div>

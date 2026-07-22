@@ -5,7 +5,7 @@ from flask import Flask
 from flask_wtf.csrf import generate_csrf
 from markupsafe import Markup
 
-from app.extensions import csrf, db, login_manager
+from app.extensions import csrf, db, login_manager, socketio
 
 
 def create_app(config_overrides=None):
@@ -25,6 +25,9 @@ def create_app(config_overrides=None):
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
     login_manager.login_message = "Pro přístup se prosím přihlas."
+    socketio.init_app(app, async_mode="threading", cors_allowed_origins="*")
+
+    from app import sockets  # noqa: F401  (registers socketio event handlers)
 
     from app import models  # noqa: F401  (ensure models are registered before create_all)
     from app.models import User
@@ -37,11 +40,13 @@ def create_app(config_overrides=None):
     from app.routes.players import players_bp
     from app.routes.tournaments import tournaments_bp
     from app.routes.rankings import rankings_bp
+    from app.routes.scoring import scoring_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(players_bp)
     app.register_blueprint(tournaments_bp)
     app.register_blueprint(rankings_bp)
+    app.register_blueprint(scoring_bp)
 
     with app.app_context():
         db.create_all()
