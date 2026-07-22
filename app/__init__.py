@@ -8,16 +8,32 @@ from markupsafe import Markup
 from app.extensions import csrf, db, login_manager, socketio
 
 
+DEFAULT_DEV_SECRET_KEY = "dev-secret-key"
+
+
 def create_app(config_overrides=None):
     app = Flask(__name__)
-    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key")
+    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", DEFAULT_DEV_SECRET_KEY)
     app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
         "DATABASE_URL", "sqlite:///" + os.path.join(app.instance_path, "tenis2026.db")
     )
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
+    # Cookie hardening: SameSite=Lax mitigates CSRF on its own for most
+    # navigations; Secure is left to the deployer to enable once served
+    # over HTTPS (forcing it on would break local http development).
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
+
     if config_overrides:
         app.config.update(config_overrides)
+
+    if app.config["SECRET_KEY"] == DEFAULT_DEV_SECRET_KEY and not app.config.get("TESTING"):
+        app.logger.warning(
+            "Using the default development SECRET_KEY - set the SECRET_KEY "
+            "environment variable before running this anywhere but local dev."
+        )
 
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)

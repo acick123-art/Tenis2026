@@ -49,6 +49,27 @@ def test_logout_clears_session(client, app):
         assert "_user_id" not in sess
 
 
+def test_repeated_failed_logins_lock_out_the_ip(app, client):
+    make_user("alice", "s3cret", User.ROLE_ADMIN)
+
+    for _ in range(5):
+        login(client, "alice", "wrong-password")
+
+    response = login(client, "alice", "s3cret")  # correct password, but now locked out
+    assert "Příliš".encode() in response.data
+    with client.session_transaction() as sess:
+        assert "_user_id" not in sess
+
+
+def test_login_attempts_tracked_separately_per_app_instance(app, client):
+    # A fresh app (as each test's `app` fixture creates) must not inherit
+    # lockout state from a previous test's requests against a different app.
+    make_user("alice", "s3cret", User.ROLE_ADMIN)
+    response = login(client, "alice", "s3cret")
+    with client.session_transaction() as sess:
+        assert "_user_id" in sess
+
+
 def test_roles_required_blocks_anonymous_and_wrong_role(app, client):
     probe_bp = Blueprint("probe", __name__)
 

@@ -79,6 +79,19 @@ lze přes tlačítko „Přihlásit“ v hlavičce stránky.
 (`cdn.socket.io`) – pro její použití je potřeba připojení k internetu na
 zařízení rozhodčího.
 
+### Nasazení mimo lokální vývoj
+
+Výchozí nastavení je bezpečné pro lokální vývoj, ale pro ostrý provoz je
+potřeba nastavit:
+
+- **`SECRET_KEY`** – env proměnná s náhodným řetězcem (appka jinak běží
+  s vývojovým klíčem a při startu to napíše do logu jako varování).
+- **`SESSION_COOKIE_SECURE=1`** – jakmile appka běží za HTTPS, aby se
+  session cookie posílala jen šifrovaně.
+- Přihlašovací formulář si po 5 neúspěšných pokusech ze stejné IP adresy
+  na 15 minut zamkne (jednoduchá ochrana proti zkoušení hesel nazdařbůh –
+  originál neměl žádnou).
+
 ## Testy
 
 Po aktivaci venv a instalaci závislostí (viz výše):
