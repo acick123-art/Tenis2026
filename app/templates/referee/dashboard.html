@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Rozhodčí dashboard — Tenis2026{% endblock %}
+{% block content %}
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <h1>Rozhodčí dashboard</h1>
+
+  {% if not court_entries and not bracket_entries %}
+    <div class="card">
+      <p>Nemáš přiřazený žádný turnaj se zápasy ke skórování.</p>
+    </div>
+  {% else %}
+    <div class="referee-tabs">
+      {% for entry in court_entries %}
+        <button class="btn btn-small {{ '' if loop.first else 'btn-secondary' }}" type="button"
+                data-tab-target="tab-court-{{ entry.court.id }}">
+          {{ entry.court.name }} · {{ entry.tournament.name }}
+        </button>
+      {% endfor %}
+      {% for entry in bracket_entries %}
+        <button class="btn btn-small {{ '' if (not court_entries and loop.first) else 'btn-secondary' }}" type="button"
+                data-tab-target="tab-bracket-{{ entry.match.id }}">
+          {{ entry.tournament.name }} · pavouk
+        </button>
+      {% endfor %}
+    </div>
+
+    {% for entry in court_entries %}
+      <div class="card referee-tab-panel" id="tab-court-{{ entry.court.id }}" {% if not loop.first %}hidden{% endif %}>
+        <h2>{{ entry.court.name }} <span class="format-badge">{{ entry.tournament.name }}</span></h2>
+        {% set match = entry.match %}
+        {% include "referee/_score_widget.html" %}
+      </div>
+    {% endfor %}
+
+    {% for entry in bracket_entries %}
+      <div class="card referee-tab-panel" id="tab-bracket-{{ entry.match.id }}"
+           {% if court_entries or not loop.first %}hidden{% endif %}>
+        <h2>{{ entry.tournament.name }} <span class="format-badge">Pavouk</span></h2>
+        {% set match = entry.match %}
+        {% include "referee/_score_widget.html" %}
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script>
+    (function () {
+      const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+      // If the socket.io CDN script failed to load (offline, blocked network),
+      // `io` won't exist - live updates are lost but the start/point/undo
+      // buttons below must keep working regardless, so this can't throw here.
+      let socket = null;
+      try {
+        socket = typeof io === 'function' ? io() : null;
+      } catch (err) {
+        console.warn('WebSocket live updates unavailable:', err);
+      }
+
+      function renderSummary(matchId, summary) {
+        document.getElementById(`live-entry1-${matchId}`).textContent = summary.current_entry1_points;
+        document.getElementById(`live-entry2-${matchId}`).textContent = summary.current_entry2_points;
+        document.getElementById(`sets-entry1-${matchId}`).textContent = summary.sets.map(s => s.entry1_points).join(' | ');
+        document.getElementById(`sets-entry2-${matchId}`).textContent = summary.sets.map(s => s.entry2_points).join(' | ');
+        document.getElementById(`start-match-${matchId}`).disabled = summary.started;
+        document.getElementById(`point-entry1-${matchId}`).disabled = !summary.started || summary.finished;
+        document.getElementById(`point-entry2-${matchId}`).disabled = !summary.started || summary.finished;
+        document.getElementById(`finished-banner-${matchId}`).hidden = !summary.finished;
+      }
+
+      function showError(matchId, message) {
+        const el = document.getElementById(`score-error-${matchId}`);
+        el.textContent = message;
+        el.hidden = false;
+      }
+
+      async function post(tournamentId, matchId, path, body) {
+        const response = await fetch(`/tournaments/${tournamentId}/matches/${matchId}${path}`, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrfToken },
+          body,
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          showError(matchId, data.error || 'Chyba.');
+          return null;
+        }
+        document.getElementById(`score-error-${matchId}`).hidden = true;
+        return data;
+      }
+
+      document.querySelectorAll('[data-action="start"]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const { matchId, tournamentId } = btn.dataset;
+          const summary = await post(tournamentId, matchId, '/start');
+          if (summary) renderSummary(matchId, summary);
+        });
+      });
+
+      document.querySelectorAll('[data-action="undo"]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const { matchId, tournamentId } = btn.dataset;
+          const summary = await post(tournamentId, matchId, '/undo');
+          if (summary) renderSummary(matchId, summary);
+        });
+      });
+
+      document.querySelectorAll('[data-action="point"]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const { matchId, tournamentId, entryId } = btn.dataset;
+          const formData = new FormData();
+          formData.append('entry_id', entryId);
+          const summary = await post(tournamentId, matchId, '/point', formData);
+          if (summary) renderSummary(matchId, summary);
+        });
+      });
+
+      const matchIds = Array.from(document.querySelectorAll('script[id^="summary-"]')).map((el) =>
+        el.id.replace('summary-', '')
+      );
+
+      matchIds.forEach((matchId) => {
+        const summary = JSON.parse(document.getElementById(`summary-${matchId}`).textContent);
+        renderSummary(matchId, summary);
+      });
+
+      if (socket) {
+        socket.on('connect', () => {
+          matchIds.forEach((matchId) => socket.emit('join_match', { match_id: parseInt(matchId, 10) }));
+        });
+        socket.on('score_update', (summary) => renderSummary(summary.match_id, summary));
+      }
+
+      document.querySelectorAll('[data-tab-target]').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          document.querySelectorAll('.referee-tab-panel').forEach((panel) => { panel.hidden = true; });
+          document.querySelectorAll('[data-tab-target]').forEach((btn) => btn.classList.add('btn-secondary'));
+          document.getElementById(tabBtn.dataset.tabTarget).hidden = false;
+          tabBtn.classList.remove('btn-secondary');
+        });
+      });
+    })();
+  </script>
+{% endblock %}

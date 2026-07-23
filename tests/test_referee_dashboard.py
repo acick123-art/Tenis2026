@@ -1,0 +1,175 @@
+from app.extensions import db
+from app.models import Group, Match, MatchSet, Player, Tournament, User
+from conftest import assign_referee
+
+
+def create_tournament(client, name="Dashboard Cup", format="singles"):
+    client.post("/tournaments/new", data={"name": name, "event_date": "", "format": format})
+    return Tournament.query.filter_by(name=name).first()
+
+
+def create_player(client, name):
+    client.post("/players/new", data={"name": name, "email": ""})
+
+
+def make_user(username, password, role):
+    user = User(username=username, role=role, first_name="Test", last_name=username)
+    user.set_password(password)
+    db.session.add(user)
+    db.session.commit()
+    return user
+
+
+def login(client, username, password):
+    return client.post("/login", data={"username": username, "password": password}, follow_redirects=True)
+
+
+def test_dashboard_requires_login(client, app):
+    resp = client.get("/referee/")
+    assert resp.status_code == 302
+    assert "/login" in resp.headers["Location"]
+
+
+def test_login_redirects_referee_straight_to_dashboard(admin_client, app):
+    tournament = create_tournament(admin_client)
+    ref = make_user("ref1", "pw", User.ROLE_REFEREE)
+    admin_client.post(f"/tournaments/{tournament.id}/referees", data={"user_id": ref.id})
+
+    client = admin_client
+    client.post("/logout")
+    resp = client.post("/login", data={"username": "ref1", "password": "pw"})
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/referee/")
+
+
+def test_login_still_sends_admin_to_tournament_list(admin_client, app):
+    client = admin_client
+    client.post("/logout")
+    resp = client.post("/login", data={"username": "admin", "password": "adminpass"})
+    assert resp.status_code == 302
+    assert "/tournaments/" in resp.headers["Location"]
+    assert "/referee/" not in resp.headers["Location"]
+
+
+def test_dashboard_shows_placeholder_when_no_active_tournament(admin_client, app):
+    make_user("lonely_ref", "pw", User.ROLE_REFEREE)
+    client = admin_client
+    client.post("/logout")
+    login(client, "lonely_ref", "pw")
+
+    resp = client.get("/referee/")
+    assert resp.status_code == 200
+    assert "Nemáš přiřazen".encode() in resp.data
+
+
+def test_dashboard_shows_court_with_current_group_match(admin_client, app):
+    tournament = create_tournament(admin_client)
+    for name in ["A", "B"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    admin_client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Kurt A"})
+    admin_client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Skupina A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for name in ["A", "B"]:
+        admin_client.post(
+            f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id, "group_id": group.id}
+        )
+    ref = assign_referee(tournament.id, username="refA")
+    admin_client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    client = admin_client
+    client.post("/logout")
+    login(client, "refA", "refpass")
+
+    resp = client.get("/referee/")
+    assert resp.status_code == 200
+    assert b"Kurt A" in resp.data
+    assert b"A" in resp.data and b"B" in resp.data
+    assert b'data-action="start"' in resp.data
+
+
+def test_dashboard_shows_finished_court_as_no_active_match(admin_client, app):
+    tournament = create_tournament(admin_client)
+    for name in ["A", "B"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    admin_client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Kurt A"})
+    admin_client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Skupina A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for name in ["A", "B"]:
+        admin_client.post(
+            f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id, "group_id": group.id}
+        )
+    ref = assign_referee(tournament.id, username="refB")
+    admin_client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    match = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP).first()
+    db.session.add(MatchSet(match_id=match.id, set_number=1, entry1_points=6, entry2_points=2, winner_entry_id=match.entry1_id))
+    match.winner_entry_id = match.entry1_id
+    db.session.commit()
+
+    client = admin_client
+    client.post("/logout")
+    login(client, "refB", "refpass")
+
+    resp = client.get("/referee/")
+    assert resp.status_code == 200
+    assert "Žádný aktivní zápas".encode() in resp.data
+
+
+def test_dashboard_shows_ready_bracket_match(admin_client, app):
+    tournament = create_tournament(admin_client)
+    for name in ["X", "Y"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+    for name in ["X", "Y"]:
+        admin_client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id})
+    assign_referee(tournament.id, username="refC")
+    admin_client.post(f"/tournaments/{tournament.id}/generate")
+
+    client = admin_client
+    client.post("/logout")
+    login(client, "refC", "refpass")
+
+    resp = client.get("/referee/")
+    assert resp.status_code == 200
+    assert "pavouk".encode() in resp.data
+    assert b'data-action="start"' in resp.data
+
+
+def test_dashboard_hides_tournaments_referee_is_not_assigned_to(admin_client, app):
+    tournament = create_tournament(admin_client, name="Not Mine")
+    for name in ["X", "Y"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+    for name in ["X", "Y"]:
+        admin_client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id})
+    assign_referee(tournament.id, username="someone_else")
+    admin_client.post(f"/tournaments/{tournament.id}/generate")
+
+    make_user("outsider_ref", "pw", User.ROLE_REFEREE)
+    client = admin_client
+    client.post("/logout")
+    login(client, "outsider_ref", "pw")
+
+    resp = client.get("/referee/")
+    assert resp.status_code == 200
+    assert b"Not Mine" not in resp.data
+    assert "Nemáš přiřazen".encode() in resp.data
+
+
+def test_dashboard_admin_sees_active_tournaments_without_being_assigned(admin_client, app):
+    tournament = create_tournament(admin_client, name="Admin Sees All")
+    for name in ["X", "Y"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+    for name in ["X", "Y"]:
+        admin_client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id})
+    assign_referee(tournament.id)  # admin itself is never in TournamentReferee
+    admin_client.post(f"/tournaments/{tournament.id}/generate")
+
+    resp = admin_client.get("/referee/")
+    assert resp.status_code == 200
+    assert b"Admin Sees All" in resp.data

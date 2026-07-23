@@ -1,0 +1,33 @@
+{% if match %}
+  <div class="score-board">
+    <div class="score-side">
+      <h3>{{ match.entry1.display_name }}</h3>
+      <div class="score-sets" id="sets-entry1-{{ match.id }}"></div>
+      <div class="score-live" id="live-entry1-{{ match.id }}">–</div>
+      <button class="btn btn-score" type="button" data-action="point"
+              data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+              data-entry-id="{{ match.entry1_id }}" id="point-entry1-{{ match.id }}" disabled>+1 bod</button>
+    </div>
+    <div class="score-side">
+      <h3>{{ match.entry2.display_name }}</h3>
+      <div class="score-sets" id="sets-entry2-{{ match.id }}"></div>
+      <div class="score-live" id="live-entry2-{{ match.id }}">–</div>
+      <button class="btn btn-score" type="button" data-action="point"
+              data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+              data-entry-id="{{ match.entry2_id }}" id="point-entry2-{{ match.id }}" disabled>+1 bod</button>
+    </div>
+  </div>
+  <div id="score-error-{{ match.id }}" class="flash flash-error" hidden></div>
+  <p>
+    <button class="btn" type="button" data-action="start"
+            data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+            id="start-match-{{ match.id }}">Zahájit zápas</button>
+    <button class="btn btn-secondary" type="button" data-action="undo"
+            data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+            id="undo-point-{{ match.id }}">Vrátit poslední bod</button>
+    <span id="finished-banner-{{ match.id }}" class="status-badge status-completed" hidden>Zápas dokončen</span>
+  </p>
+  <script type="application/json" id="summary-{{ match.id }}">{{ summaries[match.id] | tojson }}</script>
+{% else %}
+  <p>Žádný aktivní zápas.</p>
+{% endif %}

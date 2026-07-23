@@ -12,6 +12,16 @@
 
 * { box-sizing: border-box; }
 
+/*
+ * Without this, any element that both sets its own `display` (e.g.
+ * `.status-badge { display: inline-block }`) and gets toggled via the
+ * plain `hidden` attribute stays visible - author rules beat the
+ * browser's default `[hidden] { display: none }` at equal specificity.
+ * Bit us for real: the "Zápas dokončen" badge was showing on a match
+ * that hadn't even started yet.
+ */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -111,6 +121,8 @@ form.inline { display: inline; }
 form.team-name-form { display: flex; gap: 0.4rem; align-items: center; }
 form.team-name-form input[type=text] { width: auto; margin-bottom: 0; }
 .team-players-label { color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem; }
+
+.referee-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
 
 label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
 input[type=text], input[type=email], input[type=date], input[type=password], select.field {

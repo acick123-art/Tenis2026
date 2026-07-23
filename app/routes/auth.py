@@ -47,10 +47,16 @@ def _clear_attempts(ip):
     _login_attempts().pop(ip, None)
 
 
+def _post_login_redirect(user):
+    if user.role == User.ROLE_REFEREE:
+        return redirect(url_for("referee.dashboard"))
+    return redirect(url_for("tournaments.list_tournaments"))
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for("tournaments.list_tournaments"))
+        return _post_login_redirect(current_user)
 
     form = LoginForm()
     ip = request.remote_addr or "unknown"
@@ -65,7 +71,7 @@ def login():
             if user is not None and user.check_password(form.password.data):
                 _clear_attempts(ip)
                 login_user(user)
-                return redirect(url_for("tournaments.list_tournaments"))
+                return _post_login_redirect(user)
             _record_failed_attempt(ip)
             form.password.errors.append("Nesprávné přihlašovací jméno nebo heslo.")
 

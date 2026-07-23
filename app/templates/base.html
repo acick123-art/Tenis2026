@@ -14,6 +14,9 @@
       <a href="{{ url_for('players.list_players') }}">Hráči</a>
       <a href="{{ url_for('rankings.show_rankings') }}">Žebříček</a>
       {% if current_user.is_authenticated %}
+        {% if current_user.is_referee %}
+          <a href="{{ url_for('referee.dashboard') }}">Dashboard</a>
+        {% endif %}
         {% if current_user.is_admin %}
           <a href="{{ url_for('users.list_users') }}">Účty</a>
         {% endif %}

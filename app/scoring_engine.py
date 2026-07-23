@@ -79,6 +79,7 @@ def get_score_summary(match):
     sets_won_entry2 = sum(1 for s in sets if s.winner_entry_id == match.entry2_id)
 
     return {
+        "match_id": match.id,
         "sets": [
             {
                 "set_number": s.set_number,

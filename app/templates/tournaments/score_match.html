@@ -102,8 +102,16 @@
 
     renderSummary({{ summary | tojson }});
 
-    const socket = io();
-    socket.on('connect', () => socket.emit('join_match', { match_id: matchId }));
-    socket.on('score_update', renderSummary);
+    // If the socket.io CDN script failed to load, live updates are lost but
+    // the buttons wired up above must keep working regardless.
+    try {
+      const socket = typeof io === 'function' ? io() : null;
+      if (socket) {
+        socket.on('connect', () => socket.emit('join_match', { match_id: matchId }));
+        socket.on('score_update', renderSummary);
+      }
+    } catch (err) {
+      console.warn('WebSocket live updates unavailable:', err);
+    }
   </script>
 {% endblock %}
