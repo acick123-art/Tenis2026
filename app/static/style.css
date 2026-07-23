@@ -228,6 +228,38 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
 .monitor-view h2 { font-size: 1.5rem; }
 .monitor-view table { font-size: 1.1rem; }
 
+/*
+ * Public monitor screens (`/tournaments/<id>/monitor`) run unattended on a
+ * portrait kiosk display - 1080x1920 and the equivalent 4K/8K portrait
+ * resolutions (2160x3840, 4320x7680). Those are exact 2x/4x multiples of
+ * each other, so scaling the root font size off viewport width keeps text
+ * the same relative size on all three instead of needing separate rules
+ * per resolution.
+ */
+html.monitor-page {
+  font-size: 2vw;
+}
+
+.monitor-container {
+  max-width: none;
+  margin: 0;
+  padding: 2rem 3rem;
+}
+
+body.monitor-page .bracket {
+  flex-direction: column;
+  overflow-x: visible;
+  gap: 2rem;
+}
+
+body.monitor-page .bracket-round {
+  min-width: 100%;
+}
+
+body.monitor-page .bracket-round h3 {
+  text-align: left;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #16181a;
