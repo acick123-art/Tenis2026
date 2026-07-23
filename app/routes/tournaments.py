@@ -128,6 +128,16 @@ def monitor(tournament_id):
     return render_template("tournaments/monitor_pending.html", tournament=tournament)
 
 
+def _team_name_taken(tournament, team_name, exclude_entry_id=None):
+    query = TournamentEntry.query.filter(
+        TournamentEntry.tournament_id == tournament.id,
+        db.func.lower(TournamentEntry.team_name) == team_name.lower(),
+    )
+    if exclude_entry_id is not None:
+        query = query.filter(TournamentEntry.id != exclude_entry_id)
+    return query.first() is not None
+
+
 @tournaments_bp.route("/<int:tournament_id>/entries", methods=["POST"])
 @login_required
 @roles_required(*STAFF_ROLES)
@@ -144,6 +154,7 @@ def add_entry(tournament_id):
         entered_player_ids.update(entry.player_ids)
 
     partner = None
+    team_name = None
     if tournament.is_doubles:
         partner_id = request.form.get("partner_id", type=int)
         if not partner_id:
@@ -156,6 +167,11 @@ def add_entry(tournament_id):
 
         if partner.id in entered_player_ids:
             flash(f"{partner.name} je v turnaji už zapsán/a.", "error")
+            return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+        team_name = request.form.get("team_name", "").strip() or None
+        if team_name and _team_name_taken(tournament, team_name):
+            flash(f"Název týmu „{team_name}“ už je v turnaji použitý.", "error")
             return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
     if player.id in entered_player_ids:
@@ -174,6 +190,7 @@ def add_entry(tournament_id):
         tournament_id=tournament.id,
         player_id=player.id,
         partner_id=partner.id if partner else None,
+        team_name=team_name,
         seed=next_seed,
         group_id=group_id,
     )
@@ -203,6 +220,29 @@ def set_entry_group(tournament_id, entry_id):
         entry.group_id = None
 
     db.session.commit()
+    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+
+@tournaments_bp.route("/<int:tournament_id>/entries/<int:entry_id>/team-name", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def set_entry_team_name(tournament_id, entry_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status != Tournament.STATUS_DRAFT:
+        abort(400, "Turnaj už byl zahájen.")
+    if not tournament.is_doubles:
+        abort(400, "Název týmu lze nastavit jen u čtyřhry.")
+
+    entry = TournamentEntry.query.filter_by(id=entry_id, tournament_id=tournament.id).first_or_404()
+    team_name = request.form.get("team_name", "").strip() or None
+
+    if team_name and _team_name_taken(tournament, team_name, exclude_entry_id=entry.id):
+        flash(f"Název týmu „{team_name}“ už je v turnaji použitý.", "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+    entry.team_name = team_name
+    db.session.commit()
+    flash("Název týmu byl uložen.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
 

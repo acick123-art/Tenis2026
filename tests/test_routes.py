@@ -135,3 +135,69 @@ def test_doubles_rejects_same_player_as_partner(admin_client, app):
     )
     assert resp.status_code == 302
     assert TournamentEntry.query.filter_by(tournament_id=tournament.id).count() == 0
+
+
+def test_doubles_entry_can_have_custom_team_name(admin_client, app):
+    client = admin_client
+    for name in ["A1", "A2"]:
+        create_player(client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    client.post("/tournaments/new", data={"name": "Named Doubles", "event_date": "", "format": "doubles"})
+    tournament = Tournament.query.filter_by(name="Named Doubles").first()
+
+    resp = client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["A1"].id, "partner_id": players["A2"].id, "team_name": "Smečaři"},
+    )
+    assert resp.status_code == 302
+    entry = TournamentEntry.query.filter_by(tournament_id=tournament.id).first()
+    assert entry.team_name == "Smečaři"
+    assert entry.display_name == "Smečaři"
+
+
+def test_doubles_rejects_duplicate_team_name(admin_client, app):
+    client = admin_client
+    for name in ["A1", "A2", "B1", "B2"]:
+        create_player(client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    client.post("/tournaments/new", data={"name": "Dup Names", "event_date": "", "format": "doubles"})
+    tournament = Tournament.query.filter_by(name="Dup Names").first()
+
+    client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["A1"].id, "partner_id": players["A2"].id, "team_name": "Smečaři"},
+    )
+    resp = client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["B1"].id, "partner_id": players["B2"].id, "team_name": "smečaři"},
+        follow_redirects=True,
+    )
+    assert "použitý".encode() in resp.data
+    assert TournamentEntry.query.filter_by(tournament_id=tournament.id).count() == 1
+
+
+def test_admin_can_rename_team(admin_client, app):
+    client = admin_client
+    for name in ["A1", "A2"]:
+        create_player(client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    client.post("/tournaments/new", data={"name": "Rename Doubles", "event_date": "", "format": "doubles"})
+    tournament = Tournament.query.filter_by(name="Rename Doubles").first()
+    client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["A1"].id, "partner_id": players["A2"].id},
+    )
+    entry = TournamentEntry.query.filter_by(tournament_id=tournament.id).first()
+    assert entry.display_name == "A1 / A2"
+
+    resp = client.post(
+        f"/tournaments/{tournament.id}/entries/{entry.id}/team-name",
+        data={"team_name": "Nové jméno"},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    db.session.refresh(entry)
+    assert entry.team_name == "Nové jméno"

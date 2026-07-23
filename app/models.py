@@ -196,6 +196,7 @@ class TournamentEntry(db.Model):
     partner_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
     seed = db.Column(db.Integer, nullable=False)
     group_id = db.Column(db.Integer, db.ForeignKey("groups.id"), nullable=True)
+    team_name = db.Column(db.String(120), nullable=True)
 
     tournament = db.relationship("Tournament", back_populates="entries")
     player = db.relationship("Player", foreign_keys=[player_id])
@@ -215,6 +216,8 @@ class TournamentEntry(db.Model):
 
     @property
     def display_name(self):
+        if self.team_name:
+            return self.team_name
         if self.partner:
             return f"{self.player.name} / {self.partner.name}"
         return self.player.name

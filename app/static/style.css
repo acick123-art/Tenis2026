@@ -107,6 +107,8 @@ th { color: var(--muted); font-weight: 600; font-size: 0.85rem; text-transform: 
 .btn-small { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
 
 form.inline { display: inline; }
+form.team-name-form { display: flex; gap: 0.4rem; align-items: center; }
+form.team-name-form input[type=text] { width: auto; margin-bottom: 0; }
 
 label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
 input[type=text], input[type=email], input[type=date], input[type=password], select.field {

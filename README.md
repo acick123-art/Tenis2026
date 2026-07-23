@@ -12,7 +12,8 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   v originále). Veřejné (nepřihlášené) prohlížení turnajů, žebříčku
   a rozpisů zůstává dostupné všem.
 - **Hráči a turnaje** – evidence hráčů, turnaje ve formátu dvouhra nebo
-  čtyřhra (u čtyřhry se dva hráči zapisují jako tým).
+  čtyřhra (u čtyřhry se dva hráči zapisují jako tým; stejný hráč nejde
+  vybrat na obě pozice a týmu lze zadat vlastní jednoznačný název).
 - **Kurty a skupiny** – volitelná skupinová fáze: přiřazení týmů do skupin,
   správa kurtů.
 - **Round-robin rozpis skupin** – automatické vygenerování rozpisu (každý s

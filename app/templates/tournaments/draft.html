@@ -85,7 +85,19 @@
           {% for entry in tournament.entries %}
             <tr>
               <td>{{ entry.seed }}</td>
-              <td>{{ entry.display_name }}</td>
+              <td>
+                {% if tournament.is_doubles and can_manage %}
+                  <form class="inline team-name-form" method="post"
+                        action="{{ url_for('tournaments.set_entry_team_name', tournament_id=tournament.id, entry_id=entry.id) }}">
+                    {{ csrf_field() }}
+                    <input type="text" name="team_name" value="{{ entry.team_name or '' }}"
+                           placeholder="{{ entry.player.name }} / {{ entry.partner.name }}">
+                    <button class="btn btn-small btn-secondary" type="submit">Uložit</button>
+                  </form>
+                {% else %}
+                  {{ entry.display_name }}
+                {% endif %}
+              </td>
               {% if tournament.groups %}
                 <td>
                   {% if can_manage %}
@@ -139,6 +151,9 @@
                 <option value="{{ player.id }}">{{ player.name }}</option>
               {% endfor %}
             </select>
+
+            <label for="team_name">Název týmu (volitelné)</label>
+            <input type="text" id="team_name" name="team_name" placeholder="např. Smečaři">
           {% else %}
             <label for="player_id">Přidat hráče</label>
             <select id="player_id" name="player_id" class="field" required>
@@ -163,6 +178,26 @@
           <p>Není dostatek volných hráčů. <a href="{{ url_for('players.new_player') }}">Přidat nového hráče</a></p>
         {% endif %}
       </form>
+      {% if tournament.is_doubles %}
+        <script>
+          (function () {
+            const playerSelect = document.getElementById("player_id");
+            const partnerSelect = document.getElementById("partner_id");
+            if (!playerSelect || !partnerSelect) return;
+
+            function syncOptions(source, target) {
+              const chosen = source.value;
+              Array.from(target.options).forEach((option) => {
+                option.disabled = option.value === chosen;
+              });
+              if (target.value === chosen) target.value = "";
+            }
+
+            playerSelect.addEventListener("change", () => syncOptions(playerSelect, partnerSelect));
+            partnerSelect.addEventListener("change", () => syncOptions(partnerSelect, playerSelect));
+          })();
+        </script>
+      {% endif %}
     {% endif %}
   </div>
 
