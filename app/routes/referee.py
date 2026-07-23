@@ -27,18 +27,29 @@ def _active_tournaments_for(user):
     return query.order_by(Tournament.name).all()
 
 
-def _current_court_match(court):
-    """The court's first not-yet-finished group match, in play order -
-    the one a referee standing at that court actually needs right now."""
+def _court_state(court):
+    """Where a court's queue of group matches currently stands: the match
+    to score right now (if any), the one right after it so the referee
+    knows who to call up next, and the most recently finished one so they
+    can see how it ended.
+    """
     matches = (
         Match.query.filter_by(court_id=court.id, phase=Match.PHASE_GROUP)
         .order_by(Match.order_in_court)
         .all()
     )
+    current = None
+    next_match = None
+    last_finished = None
     for match in matches:
-        if not match.is_finished:
-            return match
-    return None
+        if match.is_finished:
+            if current is None:
+                last_finished = match
+        elif current is None:
+            current = match
+        elif next_match is None:
+            next_match = match
+    return {"current": current, "next": next_match, "last_finished": last_finished}
 
 
 @referee_bp.route("/")
@@ -54,17 +65,21 @@ def dashboard():
     for tournament in tournaments:
         if tournament.status == Tournament.STATUS_GROUP_STAGE:
             for court in sorted(tournament.courts, key=lambda c: c.name):
-                match = _current_court_match(court)
-                court_entries.append({"tournament": tournament, "court": court, "match": match})
-                if match is not None:
-                    summaries[match.id] = get_score_summary(match)
+                state = _court_state(court)
+                court_entries.append({"tournament": tournament, "court": court, **state})
+                if state["current"] is not None:
+                    summaries[state["current"].id] = get_score_summary(state["current"])
+                if state["last_finished"] is not None:
+                    summaries[state["last_finished"].id] = get_score_summary(state["last_finished"])
         else:
             matches = Match.query.filter_by(
                 tournament_id=tournament.id, phase=Match.PHASE_BRACKET, winner_entry_id=None
             ).all()
             for match in matches:
                 if match.is_ready:
-                    bracket_entries.append({"tournament": tournament, "match": match})
+                    bracket_entries.append(
+                        {"tournament": tournament, "current": match, "next": None, "last_finished": None}
+                    )
                     summaries[match.id] = get_score_summary(match)
 
     return render_template(

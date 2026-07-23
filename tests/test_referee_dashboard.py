@@ -119,6 +119,78 @@ def test_dashboard_shows_finished_court_as_no_active_match(admin_client, app):
     assert "Žádný aktivní zápas".encode() in resp.data
 
 
+def test_dashboard_shows_result_and_next_up_after_finishing_a_match(admin_client, app):
+    tournament = create_tournament(admin_client)
+    for name in ["A", "B", "C"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    admin_client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Kurt A"})
+    admin_client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Skupina A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for name in ["A", "B", "C"]:
+        admin_client.post(
+            f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id, "group_id": group.id}
+        )
+    assign_referee(tournament.id, username="refD")
+    admin_client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    # Round-robin of 3 entries on a single court queues all 3 matches on it;
+    # finish the first one in play order so a "current" and a "next" both
+    # still exist behind it.
+    matches = (
+        Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP)
+        .order_by(Match.order_in_court)
+        .all()
+    )
+    assert len(matches) == 3
+    first_match = matches[0]
+    db.session.add(
+        MatchSet(match_id=first_match.id, set_number=1, entry1_points=6, entry2_points=2, winner_entry_id=first_match.entry1_id)
+    )
+    first_match.winner_entry_id = first_match.entry1_id
+    db.session.commit()
+
+    client = admin_client
+    client.post("/logout")
+    login(client, "refD", "refpass")
+
+    resp = client.get("/referee/")
+    assert resp.status_code == 200
+    assert "Poslední výsledek".encode() in resp.data
+    assert b"6:2" in resp.data
+    assert "Připravte se, jste další na řadě".encode() in resp.data
+    assert b'data-action="start"' in resp.data
+
+
+def test_dashboard_hides_score_board_before_match_is_started(admin_client, app):
+    tournament = create_tournament(admin_client)
+    for name in ["A", "B"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    admin_client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Kurt A"})
+    admin_client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Skupina A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for name in ["A", "B"]:
+        admin_client.post(
+            f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id, "group_id": group.id}
+        )
+    assign_referee(tournament.id, username="refE")
+    admin_client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    match = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP).first()
+
+    client = admin_client
+    client.post("/logout")
+    login(client, "refE", "refpass")
+
+    resp = client.get("/referee/")
+    assert resp.status_code == 200
+    assert b'class="score-not-started"' in resp.data
+    assert f'id="live-wrap-{match.id}" hidden'.encode() in resp.data
+
+
 def test_dashboard_shows_ready_bracket_match(admin_client, app):
     tournament = create_tournament(admin_client)
     for name in ["X", "Y"]:

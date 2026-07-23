@@ -17,11 +17,16 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   takhle přiřazený (admin/editor můžou skórovat kdykoliv/kdekoliv) a rozpis
   skupin ani pavouk nejde vygenerovat, dokud není přiřazený aspoň jeden.
 - **Dashboard rozhodčího** – po přihlášení rozhodčí místo seznamu turnajů
-  přistane rovnou na `/referee/`: záložky pro každý kurt (napříč všemi
-  přiřazenými turnaji ve skupinové fázi) plus zápasy v pavouku, které
-  čekají na výsledek. U vybraného kurtu/zápasu je rovnou živé skóre
-  a ovládání (zahájit, +1 bod, vrátit poslední bod) – stejná logika jako
-  na samostatné skórovací stránce, jen vestavěná do dashboardu.
+  přistane rovnou na `/referee/`: velká, snadno klepatelná záložka pro
+  každý kurt (napříč všemi přiřazenými turnaji ve skupinové fázi) plus
+  zápasy v pavouku, které čekají na výsledek. Dokud zápas nezačal, kurt
+  ukazuje jen velké tlačítko „Zahájit zápas“ se jmény hráčů – žádné
+  skóre navíc. Jakmile skončí, karta rovnou ukáže, jak dopadl (výsledek
+  po setech, kdo vyhrál) a kdo je další na řadě na tom samém kurtu, ať
+  se rozhodčí nemusí nikam přepínat. U právě probíhajícího zápasu je
+  živé skóre a ovládání (+1 bod, vrátit poslední bod) – stejná logika
+  jako na samostatné skórovací stránce, jen vestavěná do dashboardu.
+  Rozvržení je uzpůsobené i na tablet a mobil (iPhone/Android).
 - **Hráči a turnaje** – evidence hráčů, turnaje ve formátu dvouhra nebo
   čtyřhra (u čtyřhry se dva hráči zapisují jako tým; stejný hráč nejde
   vybrat na obě pozice a týmu lze zadat vlastní jednoznačný název).

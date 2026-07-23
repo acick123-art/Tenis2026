@@ -122,7 +122,8 @@ form.team-name-form { display: flex; gap: 0.4rem; align-items: center; }
 form.team-name-form input[type=text] { width: auto; margin-bottom: 0; }
 .team-players-label { color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem; }
 
-.referee-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.referee-tabs { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+.referee-tab-btn { padding: 0.9rem 1.4rem; font-size: 1.1rem; min-height: 3rem; }
 
 label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
 input[type=text], input[type=email], input[type=date], input[type=password], select.field {
@@ -235,6 +236,37 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
   width: 100%;
 }
 .btn-score:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.score-not-started { text-align: center; padding: 1.5rem 0; }
+
+.btn-start-big {
+  font-size: 1.6rem;
+  padding: 1.5rem 2.5rem;
+  width: 100%;
+  max-width: 480px;
+}
+
+.btn-start-sub {
+  display: block;
+  font-size: 1rem;
+  font-weight: 400;
+  opacity: 0.9;
+  margin-top: 0.35rem;
+}
+
+.result-card { border-left: 4px solid var(--accent); }
+.next-up-card { border-left: 4px solid var(--muted); }
+
+.result-label, .next-up-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin: 0 0 0.35rem;
+}
+
+.result-line, .next-up-line { font-size: 1.1rem; margin: 0 0 0.35rem; }
+.result-winner { margin: 0; color: var(--accent); }
 
 .monitor-view h1 { font-size: 2.2rem; }
 .monitor-view h2 { font-size: 1.5rem; }
@@ -364,6 +396,39 @@ body.monitor-page .bracket-round {
 
 body.monitor-page .bracket-round h3 {
   text-align: left;
+}
+
+/*
+ * Referee dashboard is used by hand on phones/tablets courtside, not on a
+ * desktop - narrow the container padding, stack the two-player score board
+ * instead of squeezing it side by side, and shrink the giant live-score
+ * digits so both sides plus their +1 buttons fit without horizontal
+ * scrolling on an iPhone-width viewport.
+ */
+@media (max-width: 600px) {
+  .container { padding: 1rem; }
+
+  .score-board { grid-template-columns: 1fr; }
+  .score-live { font-size: 2.6rem; }
+
+  .btn-start-big { font-size: 1.3rem; padding: 1.25rem 1.5rem; }
+
+  .referee-tabs { gap: 0.5rem; }
+  .referee-tab-btn { flex: 1 1 calc(50% - 0.5rem); }
+
+  /* The header nav doesn't fit next to the brand at phone widths - without
+     this it silently overflows the green header box (no wrap, no
+     scrolling), spilling nav links onto the plain page background below. */
+  .site-header { flex-wrap: wrap; row-gap: 0.5rem; }
+  .site-header nav { flex-wrap: wrap; row-gap: 0.5rem; }
+  .site-header nav a, .site-header nav .nav-user, .site-header nav form.inline {
+    margin-left: 0;
+    margin-right: 0.9rem;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 1024px) {
+  .container { padding: 1.25rem; }
 }
 
 @media (prefers-color-scheme: dark) {

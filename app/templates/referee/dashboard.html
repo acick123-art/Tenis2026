@@ -11,14 +11,14 @@
   {% else %}
     <div class="referee-tabs">
       {% for entry in court_entries %}
-        <button class="btn btn-small {{ '' if loop.first else 'btn-secondary' }}" type="button"
+        <button class="btn referee-tab-btn {{ '' if loop.first else 'btn-secondary' }}" type="button"
                 data-tab-target="tab-court-{{ entry.court.id }}">
           {{ entry.court.name }} · {{ entry.tournament.name }}
         </button>
       {% endfor %}
       {% for entry in bracket_entries %}
-        <button class="btn btn-small {{ '' if (not court_entries and loop.first) else 'btn-secondary' }}" type="button"
-                data-tab-target="tab-bracket-{{ entry.match.id }}">
+        <button class="btn referee-tab-btn {{ '' if (not court_entries and loop.first) else 'btn-secondary' }}" type="button"
+                data-tab-target="tab-bracket-{{ entry.current.id }}">
           {{ entry.tournament.name }} · pavouk
         </button>
       {% endfor %}
@@ -27,16 +27,14 @@
     {% for entry in court_entries %}
       <div class="card referee-tab-panel" id="tab-court-{{ entry.court.id }}" {% if not loop.first %}hidden{% endif %}>
         <h2>{{ entry.court.name }} <span class="format-badge">{{ entry.tournament.name }}</span></h2>
-        {% set match = entry.match %}
         {% include "referee/_score_widget.html" %}
       </div>
     {% endfor %}
 
     {% for entry in bracket_entries %}
-      <div class="card referee-tab-panel" id="tab-bracket-{{ entry.match.id }}"
+      <div class="card referee-tab-panel" id="tab-bracket-{{ entry.current.id }}"
            {% if court_entries or not loop.first %}hidden{% endif %}>
         <h2>{{ entry.tournament.name }} <span class="format-badge">Pavouk</span></h2>
-        {% set match = entry.match %}
         {% include "referee/_score_widget.html" %}
       </div>
     {% endfor %}
@@ -57,11 +55,17 @@
       }
 
       function renderSummary(matchId, summary) {
+        // Before the match starts there's nothing to score yet, so the whole
+        // point-scoring board stays hidden behind a single big "start" CTA.
+        const notStartedEl = document.getElementById(`not-started-${matchId}`);
+        const liveWrapEl = document.getElementById(`live-wrap-${matchId}`);
+        if (notStartedEl) notStartedEl.hidden = summary.started;
+        if (liveWrapEl) liveWrapEl.hidden = !summary.started;
+
         document.getElementById(`live-entry1-${matchId}`).textContent = summary.current_entry1_points;
         document.getElementById(`live-entry2-${matchId}`).textContent = summary.current_entry2_points;
         document.getElementById(`sets-entry1-${matchId}`).textContent = summary.sets.map(s => s.entry1_points).join(' | ');
         document.getElementById(`sets-entry2-${matchId}`).textContent = summary.sets.map(s => s.entry2_points).join(' | ');
-        document.getElementById(`start-match-${matchId}`).disabled = summary.started;
         document.getElementById(`point-entry1-${matchId}`).disabled = !summary.started || summary.finished;
         document.getElementById(`point-entry2-${matchId}`).disabled = !summary.started || summary.finished;
         document.getElementById(`finished-banner-${matchId}`).hidden = !summary.finished;
