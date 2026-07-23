@@ -215,12 +215,16 @@ class TournamentEntry(db.Model):
         return ids
 
     @property
-    def display_name(self):
-        if self.team_name:
-            return self.team_name
+    def players_label(self):
         if self.partner:
             return f"{self.player.name} / {self.partner.name}"
         return self.player.name
+
+    @property
+    def display_name(self):
+        if self.team_name:
+            return f"{self.team_name} ({self.players_label})"
+        return self.players_label
 
 
 class Match(db.Model):

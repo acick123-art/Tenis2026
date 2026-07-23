@@ -91,9 +91,10 @@
                         action="{{ url_for('tournaments.set_entry_team_name', tournament_id=tournament.id, entry_id=entry.id) }}">
                     {{ csrf_field() }}
                     <input type="text" name="team_name" value="{{ entry.team_name or '' }}"
-                           placeholder="{{ entry.player.name }} / {{ entry.partner.name }}">
+                           placeholder="{{ entry.players_label }}">
                     <button class="btn btn-small btn-secondary" type="submit">Uložit</button>
                   </form>
+                  <div class="team-players-label">{{ entry.players_label }}</div>
                 {% else %}
                   {{ entry.display_name }}
                 {% endif %}

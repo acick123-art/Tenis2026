@@ -110,6 +110,7 @@ th { color: var(--muted); font-weight: 600; font-size: 0.85rem; text-transform: 
 form.inline { display: inline; }
 form.team-name-form { display: flex; gap: 0.4rem; align-items: center; }
 form.team-name-form input[type=text] { width: auto; margin-bottom: 0; }
+.team-players-label { color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem; }
 
 label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
 input[type=text], input[type=email], input[type=date], input[type=password], select.field {

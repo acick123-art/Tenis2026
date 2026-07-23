@@ -153,7 +153,8 @@ def test_doubles_entry_can_have_custom_team_name(admin_client, app):
     assert resp.status_code == 302
     entry = TournamentEntry.query.filter_by(tournament_id=tournament.id).first()
     assert entry.team_name == "Smečaři"
-    assert entry.display_name == "Smečaři"
+    assert entry.display_name == "Smečaři (A1 / A2)"
+    assert entry.players_label == "A1 / A2"
 
 
 def test_doubles_rejects_duplicate_team_name(admin_client, app):
