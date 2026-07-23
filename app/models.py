@@ -110,6 +110,13 @@ class Tournament(db.Model):
     tiebreak_enabled = db.Column(db.Boolean, nullable=False, default=True)
     best_of_sets = db.Column(db.Integer, nullable=False, default=1)
 
+    # Public monitor: optionally flip the group-stage screen back and forth
+    # between the ranked standings table and a classic head-to-head grid
+    # (rows/cols = teams, cell = their result), unattended, on a fixed timer.
+    monitor_rotation_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    monitor_standings_seconds = db.Column(db.Integer, nullable=False, default=8)
+    monitor_crosstable_seconds = db.Column(db.Integer, nullable=False, default=8)
+
     entries = db.relationship(
         "TournamentEntry", back_populates="tournament", cascade="all, delete-orphan",
         order_by="TournamentEntry.seed",

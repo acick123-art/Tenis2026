@@ -6,27 +6,71 @@
     <p class="format-badge">Skupinová fáze</p>
 
     <div class="card">
-      <h2>Pořadí ve skupinách</h2>
-      {% for group in groups %}
-        <h3>{{ group.name }}</h3>
-        {% set standings = standings_by_group.get(group.id, []) %}
-        <table>
-          <thead>
-            <tr><th>#</th><th>{{ "Tým" if tournament.is_doubles else "Hráč" }}</th><th>V</th><th>P</th><th>Body</th></tr>
-          </thead>
-          <tbody>
-            {% for row in standings %}
-              <tr {% if row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
-                <td>{{ row.rank }}</td>
-                <td>{{ row.entry.display_name }}</td>
-                <td>{{ row.wins }}</td>
-                <td>{{ row.losses }}</td>
-                <td>{{ row.points_won }}:{{ row.points_lost }}</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      {% endfor %}
+      <div class="monitor-slide" data-slide="standings">
+        <h2>Pořadí ve skupinách</h2>
+        {% for group in groups %}
+          <h3>{{ group.name }}</h3>
+          {% set standings = standings_by_group.get(group.id, []) %}
+          <table>
+            <thead>
+              <tr><th>#</th><th>{{ "Tým" if tournament.is_doubles else "Hráč" }}</th><th>V</th><th>P</th><th>Body</th></tr>
+            </thead>
+            <tbody>
+              {% for row in standings %}
+                <tr {% if row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
+                  <td>{{ row.rank }}</td>
+                  <td>{{ row.entry.display_name }}</td>
+                  <td>{{ row.wins }}</td>
+                  <td>{{ row.losses }}</td>
+                  <td>{{ row.points_won }}:{{ row.points_lost }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% endfor %}
+      </div>
+
+      {% if tournament.monitor_rotation_enabled %}
+        <div class="monitor-slide" data-slide="crosstable" hidden>
+          <h2>Křížová tabulka</h2>
+          {% for group in groups %}
+            {% set crosstable = crosstables_by_group.get(group.id) %}
+            {% if crosstable and crosstable.entries %}
+              <h3>{{ group.name }}</h3>
+              <table class="crosstable">
+                <thead>
+                  <tr>
+                    <th></th>
+                    {% for entry in crosstable.entries %}<th>{{ entry.display_name }}</th>{% endfor %}
+                    <th>Skóre</th>
+                    <th>Body</th>
+                    <th>Pořadí</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for line in crosstable.grid %}
+                    <tr>
+                      <th>{{ line.row.entry.display_name }}</th>
+                      {% for cell in line.cells %}
+                        {% if cell.self %}
+                          <td class="crosstable-self">×</td>
+                        {% elif cell.score %}
+                          <td {% if cell.in_progress %}class="score-inprogress"{% endif %}>{{ cell.score }}</td>
+                        {% else %}
+                          <td>—</td>
+                        {% endif %}
+                      {% endfor %}
+                      <td>{{ line.row.points_won }}:{{ line.row.points_lost }}</td>
+                      <td>{{ line.row.wins }}</td>
+                      <td>{{ line.row.rank }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
     </div>
 
     <div class="card">
@@ -46,4 +90,33 @@
     </div>
   </div>
   {% include "tournaments/_monitor_socket.html" %}
+  {% if tournament.monitor_rotation_enabled %}
+    <script>
+      (function () {
+        const slides = document.querySelectorAll(".monitor-slide");
+        if (slides.length < 2) return;
+        const durationsMs = {
+          standings: {{ tournament.monitor_standings_seconds }} * 1000,
+          crosstable: {{ tournament.monitor_crosstable_seconds }} * 1000,
+        };
+        let current = 0;
+
+        function show(index) {
+          slides.forEach((el, i) => { el.hidden = i !== index; });
+        }
+
+        function scheduleNext() {
+          const seconds = durationsMs[slides[current].dataset.slide] || 8000;
+          setTimeout(() => {
+            current = (current + 1) % slides.length;
+            show(current);
+            scheduleNext();
+          }, seconds);
+        }
+
+        show(0);
+        scheduleNext();
+      })();
+    </script>
+  {% endif %}
 {% endblock %}

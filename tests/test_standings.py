@@ -4,7 +4,7 @@ from app.extensions import db
 from app.models import Court, Group, Match, MatchSet, Player, Tournament, TournamentEntry
 from app.round_robin import build_group_schedule
 from app.scoring_engine import add_point, start_match
-from app.standings import compute_standings, seed_bracket_from_groups
+from app.standings import build_crosstable, compute_standings, seed_bracket_from_groups
 
 
 def make_group_tournament(app, group_sizes, num_courts=2, advance_per_group=2):
@@ -134,3 +134,83 @@ def test_seed_bracket_from_groups_requires_groups(app):
 
     with pytest.raises(ValueError):
         seed_bracket_from_groups(tournament)
+
+
+def test_build_crosstable_shows_finished_and_unplayed_matches(app):
+    tournament, groups, all_entries = make_group_tournament(app, group_sizes=[3])
+    group = groups[0]
+    entries = all_entries[group.id]
+    build_group_schedule(tournament)
+
+    match_a_b = Match.query.filter_by(
+        group_id=group.id, entry1_id=entries[0].id, entry2_id=entries[1].id
+    ).first() or Match.query.filter_by(
+        group_id=group.id, entry1_id=entries[1].id, entry2_id=entries[0].id
+    ).first()
+    finish_match_directly(match_a_b, 6, 2, winner_entry_id=match_a_b.entry1_id)
+
+    crosstable = build_crosstable(group)
+    assert [e.id for e in crosstable["entries"]] == [row["entry"].id for row in compute_standings(group)]
+
+    by_entry_id = {line["row"]["entry"].id: line for line in crosstable["grid"]}
+    entry_ids = [e.id for e in crosstable["entries"]]
+
+    winner_line = by_entry_id[match_a_b.winner_entry_id]
+    winner_cell = winner_line["cells"][entry_ids.index(match_a_b.loser_entry_id)]
+    assert winner_cell["self"] is False
+    assert winner_cell["score"] == "6:2"
+    assert winner_cell["in_progress"] is False
+
+    loser_line = by_entry_id[match_a_b.loser_entry_id]
+    loser_cell = loser_line["cells"][entry_ids.index(match_a_b.winner_entry_id)]
+    assert loser_cell["score"] == "2:6"  # mirrored from the loser's perspective
+
+    # diagonal is always "self"
+    for line in crosstable["grid"]:
+        self_index = entry_ids.index(line["row"]["entry"].id)
+        assert line["cells"][self_index]["self"] is True
+
+    # the third entry hasn't played anyone yet
+    third_entry = next(e for e in entries if e.id not in (match_a_b.entry1_id, match_a_b.entry2_id))
+    third_line = by_entry_id[third_entry.id]
+    for i, cell in enumerate(third_line["cells"]):
+        if entry_ids[i] == third_entry.id:
+            continue
+        assert cell["score"] is None
+
+
+def test_build_crosstable_shows_manually_recorded_result_without_sets(app):
+    # The "zapsat ručně" form only sets winner_entry_id + a free-text score
+    # string - no MatchSet rows at all - unlike the live scoring engine.
+    tournament, groups, all_entries = make_group_tournament(app, group_sizes=[2])
+    group = groups[0]
+    build_group_schedule(tournament)
+    match = Match.query.filter_by(group_id=group.id).first()
+    match.winner_entry_id = match.entry1_id
+    match.score = "6-4 6-2"
+    db.session.commit()
+
+    crosstable = build_crosstable(group)
+    entry_ids = [e.id for e in crosstable["entries"]]
+    winner_line = next(line for line in crosstable["grid"] if line["row"]["entry"].id == match.entry1_id)
+    cell = winner_line["cells"][entry_ids.index(match.entry2_id)]
+    assert cell["score"] == "6-4 6-2"
+    assert cell["in_progress"] is False
+
+
+def test_build_crosstable_marks_started_unfinished_match_in_progress(app):
+    tournament, groups, all_entries = make_group_tournament(app, group_sizes=[2])
+    group = groups[0]
+    build_group_schedule(tournament)
+    match = Match.query.filter_by(group_id=group.id).first()
+
+    start_match(match)
+    add_point(match, match.entry1_id)
+    add_point(match, match.entry1_id)
+
+    crosstable = build_crosstable(group)
+    line = next(line for line in crosstable["grid"] if line["row"]["entry"].id == match.entry1_id)
+    entry_ids = [e.id for e in crosstable["entries"]]
+    cell = line["cells"][entry_ids.index(match.entry2_id)]
+    assert cell["score"] == "2:0"
+    assert cell["in_progress"] is True

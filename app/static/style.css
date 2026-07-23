@@ -228,6 +228,11 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
 .monitor-view h2 { font-size: 1.5rem; }
 .monitor-view table { font-size: 1.1rem; }
 
+.crosstable th, .crosstable td { text-align: center; }
+.crosstable th:first-child, .crosstable td:first-child { text-align: left; }
+.crosstable-self { color: var(--muted); }
+.score-inprogress { color: var(--error); font-weight: 700; }
+
 /*
  * Public monitor screens (`/tournaments/<id>/monitor`) run unattended on a
  * portrait kiosk display - 1080x1920 and the equivalent 4K/8K portrait

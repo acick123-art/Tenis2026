@@ -29,6 +29,12 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   v pavouku).
 - **Žebříček** – po dokončení turnaje se hráčům přičtou body podle umístění;
   u čtyřhry dostávají stejné body oba hráči týmu.
+- **Veřejný monitor** – bez horní lišty, škáluje pro portrátové obrazovky
+  (1080×1920 a odpovídající 4K/8K), aktualizuje se živě přes WebSockety.
+  Na skupinové fázi lze v „Nastavení monitoru“ (dostupné ze stránky
+  turnaje pro adminy/editory) zapnout automatické střídání tabulky pořadí
+  s klasickou křížovou tabulkou (kdo s kým a jak hrál) a nastavit, jak
+  dlouho se má každá z nich zobrazovat.
 
 ## Instalace a spuštění
 

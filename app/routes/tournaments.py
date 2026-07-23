@@ -9,7 +9,7 @@ from app.extensions import db
 from app.live_updates import notify_tournament
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, User
 from app.round_robin import build_group_schedule
-from app.standings import compute_standings, seed_bracket_from_groups
+from app.standings import build_crosstable, compute_standings, seed_bracket_from_groups
 
 tournaments_bp = Blueprint("tournaments", __name__, url_prefix="/tournaments")
 
@@ -64,6 +64,7 @@ def _group_stage_context(tournament):
     courts = sorted(tournament.courts, key=lambda c: c.name)
     groups = sorted(tournament.groups, key=lambda g: g.name)
     standings_by_group = {group.id: compute_standings(group) for group in groups}
+    crosstables_by_group = {group.id: build_crosstable(group) for group in groups}
     all_group_matches_finished = not any(
         m.phase == Match.PHASE_GROUP and m.winner_entry_id is None for m in tournament.matches
     )
@@ -72,6 +73,7 @@ def _group_stage_context(tournament):
         "groups": groups,
         "matches_by_court": matches_by_court,
         "standings_by_group": standings_by_group,
+        "crosstables_by_group": crosstables_by_group,
         "all_group_matches_finished": all_group_matches_finished,
     }
 
@@ -126,6 +128,39 @@ def monitor(tournament_id):
         )
 
     return render_template("tournaments/monitor_pending.html", tournament=tournament)
+
+
+MONITOR_SECONDS_MIN = 2
+MONITOR_SECONDS_MAX = 300
+
+
+@tournaments_bp.route("/<int:tournament_id>/monitor-settings", methods=["GET", "POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def monitor_settings(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+
+    if request.method == "POST":
+        rotation_enabled = request.form.get("monitor_rotation_enabled") == "on"
+        standings_seconds = request.form.get("monitor_standings_seconds", type=int)
+        crosstable_seconds = request.form.get("monitor_crosstable_seconds", type=int)
+
+        if standings_seconds is None or not (MONITOR_SECONDS_MIN <= standings_seconds <= MONITOR_SECONDS_MAX):
+            flash(f"Doba zobrazení tabulky pořadí musí být {MONITOR_SECONDS_MIN}–{MONITOR_SECONDS_MAX} sekund.", "error")
+            return render_template("tournaments/monitor_settings.html", tournament=tournament)
+        if crosstable_seconds is None or not (MONITOR_SECONDS_MIN <= crosstable_seconds <= MONITOR_SECONDS_MAX):
+            flash(f"Doba zobrazení klasické tabulky musí být {MONITOR_SECONDS_MIN}–{MONITOR_SECONDS_MAX} sekund.", "error")
+            return render_template("tournaments/monitor_settings.html", tournament=tournament)
+
+        tournament.monitor_rotation_enabled = rotation_enabled
+        tournament.monitor_standings_seconds = standings_seconds
+        tournament.monitor_crosstable_seconds = crosstable_seconds
+        db.session.commit()
+        notify_tournament(tournament.id)
+        flash("Nastavení monitoru bylo uloženo.", "success")
+        return redirect(url_for("tournaments.monitor_settings", tournament_id=tournament.id))
+
+    return render_template("tournaments/monitor_settings.html", tournament=tournament)
 
 
 def _redirect_to_draft(tournament, anchor=None):
