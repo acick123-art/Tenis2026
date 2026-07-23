@@ -13,6 +13,11 @@ class User(UserMixin, db.Model):
     ROLE_EDITOR = "editor"
     ROLE_REFEREE = "rozhodci"
     ROLES = (ROLE_ADMIN, ROLE_EDITOR, ROLE_REFEREE)
+    ROLE_LABELS = {
+        ROLE_ADMIN: "Administrátor",
+        ROLE_EDITOR: "Editor",
+        ROLE_REFEREE: "Rozhodčí",
+    }
 
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
@@ -30,6 +35,10 @@ class User(UserMixin, db.Model):
     @property
     def full_name(self):
         return f"{self.first_name} {self.last_name}".strip() or self.username
+
+    @property
+    def role_label(self):
+        return self.ROLE_LABELS.get(self.role, self.role)
 
     @property
     def is_admin(self):

@@ -100,6 +100,22 @@ flask --app run.py create-admin --username admin
 Program se zeptá na heslo (zadá se dvakrát pro kontrolu). Přihlásit se pak
 lze přes tlačítko „Přihlásit“ v hlavičce stránky.
 
+### Správa účtů
+
+Po přihlášení jako administrátor se v hlavičce stránky objeví odkaz „Účty“
+(`/users`), kde lze:
+
+- založit nový účet (rozhodčí, editor, admin),
+- upravit jméno, přihlašovací jméno nebo roli existujícího účtu,
+- nastavit nové heslo (pole necháš prázdné, pokud ho měnit nechceš),
+- smazat účet.
+
+Další `create-admin` příkaz v terminálu už tedy není potřeba – slouží jen
+k založení úplně prvního účtu, než existuje kdokoliv, kdo by se mohl
+přihlásit a založit další účty přes rozhraní. Administrátor si nemůže
+přes rozhraní odebrat vlastní admin roli ani smazat vlastní účet (aby se
+omylem nezamkl mimo appku).
+
 Živá obrazovka skórování používá klienta socket.io načítaného z CDN
 (`cdn.socket.io`) – pro její použití je potřeba připojení k internetu na
 zařízení rozhodčího.

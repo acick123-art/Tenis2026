@@ -109,7 +109,7 @@ th { color: var(--muted); font-weight: 600; font-size: 0.85rem; text-transform: 
 form.inline { display: inline; }
 
 label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
-input[type=text], input[type=email], input[type=date], select.field {
+input[type=text], input[type=email], input[type=date], input[type=password], select.field {
   width: 100%;
   padding: 0.5rem;
   border: 1px solid var(--border);
@@ -117,6 +117,12 @@ input[type=text], input[type=email], input[type=date], select.field {
   margin-bottom: 1rem;
   background: var(--card);
   color: var(--fg);
+}
+
+.field-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: -0.75rem 0 0.75rem;
 }
 
 .format-badge {

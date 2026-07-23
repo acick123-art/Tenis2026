@@ -58,12 +58,14 @@ def create_app(config_overrides=None):
     from app.routes.tournaments import tournaments_bp
     from app.routes.rankings import rankings_bp
     from app.routes.scoring import scoring_bp
+    from app.routes.users import users_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(players_bp)
     app.register_blueprint(tournaments_bp)
     app.register_blueprint(rankings_bp)
     app.register_blueprint(scoring_bp)
+    app.register_blueprint(users_bp)
 
     if app.config.get("TESTING"):
         # Tests run against a throwaway (usually in-memory) database with no

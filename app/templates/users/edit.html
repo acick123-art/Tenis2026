@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Upravit účet — Tenis2026{% endblock %}
+{% block content %}
+  <h1>Upravit účet</h1>
+  <div class="card">
+    <form method="post">
+      {{ csrf_field() }}
+      <label for="username">Přihlašovací jméno</label>
+      <input type="text" id="username" name="username" value="{{ user.username }}" required>
+
+      <label for="first_name">Jméno</label>
+      <input type="text" id="first_name" name="first_name" value="{{ user.first_name }}">
+
+      <label for="last_name">Příjmení</label>
+      <input type="text" id="last_name" name="last_name" value="{{ user.last_name }}">
+
+      <label for="role">Role</label>
+      <select class="field" id="role" name="role" {{ "disabled" if user.id == current_user.id else "" }}>
+        {% for r in roles %}
+          <option value="{{ r }}" {{ "selected" if r == user.role else "" }}>{{ role_labels.get(r, r) }}</option>
+        {% endfor %}
+      </select>
+      {% if user.id == current_user.id %}
+        <input type="hidden" name="role" value="{{ user.role }}">
+        <p class="field-hint">Vlastní roli si nemůžeš změnit.</p>
+      {% endif %}
+
+      <label for="password">Nové heslo</label>
+      <input type="password" id="password" name="password" placeholder="Nech prázdné pro zachování současného hesla">
+
+      <button class="btn" type="submit">Uložit</button>
+      <a class="btn btn-secondary" href="{{ url_for('users.list_users') }}">Zrušit</a>
+    </form>
+  </div>
+{% endblock %}

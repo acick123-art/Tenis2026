@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Nový účet — Tenis2026{% endblock %}
+{% block content %}
+  <h1>Nový účet</h1>
+  <div class="card">
+    <form method="post">
+      {{ csrf_field() }}
+      <label for="username">Přihlašovací jméno</label>
+      <input type="text" id="username" name="username" value="{{ username }}" required>
+
+      <label for="first_name">Jméno</label>
+      <input type="text" id="first_name" name="first_name" value="{{ first_name }}">
+
+      <label for="last_name">Příjmení</label>
+      <input type="text" id="last_name" name="last_name" value="{{ last_name }}">
+
+      <label for="role">Role</label>
+      <select class="field" id="role" name="role">
+        {% for r in roles %}
+          <option value="{{ r }}" {{ "selected" if r == role else "" }}>{{ role_labels.get(r, r) }}</option>
+        {% endfor %}
+      </select>
+
+      <label for="password">Heslo</label>
+      <input type="password" id="password" name="password" required>
+
+      <button class="btn" type="submit">Uložit</button>
+      <a class="btn btn-secondary" href="{{ url_for('users.list_users') }}">Zrušit</a>
+    </form>
+  </div>
+{% endblock %}
