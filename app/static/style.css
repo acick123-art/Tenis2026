@@ -239,7 +239,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
 
 .crosstable th, .crosstable td {
   text-align: center;
-  padding: 0.5rem 0.7rem;
+  padding: 0.5rem 0.5rem;
   border: 1px solid var(--border);
 }
 
@@ -251,6 +251,27 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
   background: var(--card);
   text-align: left;
   font-weight: 600;
+}
+
+/*
+ * Column headers for the per-team score columns are rotated onto their
+ * side - a full-width "TEAM 12" per column adds up fast with more than a
+ * handful of teams and forces horizontal scrolling; standing the label up
+ * lets the column itself shrink to just the score's width ("12:8").
+ */
+.crosstable-col-head {
+  height: 6em;
+  min-width: 2.2em;
+  max-width: 2.2em;
+  padding: 0.4rem 0.1rem;
+  vertical-align: bottom;
+}
+
+.crosstable-col-head span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  display: inline-block;
 }
 
 .crosstable-self { color: var(--muted); }

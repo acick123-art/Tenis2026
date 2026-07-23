@@ -42,7 +42,9 @@
                   <thead>
                     <tr>
                       <th></th>
-                      {% for entry in crosstable.entries %}<th>{{ entry.short_label }}</th>{% endfor %}
+                      {% for entry in crosstable.entries %}
+                        <th class="crosstable-col-head"><span>{{ entry.short_label }}</span></th>
+                      {% endfor %}
                       <th>Skóre</th>
                       <th>Body</th>
                       <th>Pořadí</th>
