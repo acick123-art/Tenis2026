@@ -5,33 +5,36 @@
     <h1>{{ tournament.name }}</h1>
     <p class="format-badge">Skupinová fáze</p>
 
+    {% set both_shown = tournament.monitor_show_standings and tournament.monitor_show_crosstable %}
     <div class="card">
-      <div class="monitor-slide" data-slide="standings">
-        <h2>Pořadí ve skupinách</h2>
-        {% for group in groups %}
-          <h3>{{ group.name }}</h3>
-          {% set standings = standings_by_group.get(group.id, []) %}
-          <table>
-            <thead>
-              <tr><th>#</th><th>{{ "Tým" if tournament.is_doubles else "Hráč" }}</th><th>V</th><th>P</th><th>Body</th></tr>
-            </thead>
-            <tbody>
-              {% for row in standings %}
-                <tr {% if row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
-                  <td>{{ row.rank }}</td>
-                  <td>{{ row.entry.display_name }}</td>
-                  <td>{{ row.wins }}</td>
-                  <td>{{ row.losses }}</td>
-                  <td>{{ row.points_won }}:{{ row.points_lost }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        {% endfor %}
-      </div>
+      {% if tournament.monitor_show_standings %}
+        <div class="monitor-slide" data-slide="standings">
+          <h2>Pořadí ve skupinách</h2>
+          {% for group in groups %}
+            <h3>{{ group.name }}</h3>
+            {% set standings = standings_by_group.get(group.id, []) %}
+            <table>
+              <thead>
+                <tr><th>#</th><th>{{ "Tým" if tournament.is_doubles else "Hráč" }}</th><th>V</th><th>P</th><th>Body</th></tr>
+              </thead>
+              <tbody>
+                {% for row in standings %}
+                  <tr {% if row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
+                    <td>{{ row.rank }}</td>
+                    <td>{{ row.entry.display_name }}</td>
+                    <td>{{ row.wins }}</td>
+                    <td>{{ row.losses }}</td>
+                    <td>{{ row.points_won }}:{{ row.points_lost }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% endfor %}
+        </div>
+      {% endif %}
 
-      {% if tournament.monitor_rotation_enabled %}
-        <div class="monitor-slide" data-slide="crosstable" hidden>
+      {% if tournament.monitor_show_crosstable %}
+        <div class="monitor-slide" data-slide="crosstable" {% if both_shown %}hidden{% endif %}>
           <h2>Křížová tabulka</h2>
           {% for group in groups %}
             {% set crosstable = crosstables_by_group.get(group.id) %}
@@ -102,7 +105,7 @@
     </div>
   </div>
   {% include "tournaments/_monitor_socket.html" %}
-  {% if tournament.monitor_rotation_enabled %}
+  {% if both_shown %}
     <script>
       (function () {
         const slides = document.querySelectorAll(".monitor-slide");

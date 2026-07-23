@@ -32,9 +32,11 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
 - **Veřejný monitor** – bez horní lišty, škáluje pro portrátové obrazovky
   (1080×1920 a odpovídající 4K/8K), aktualizuje se živě přes WebSockety.
   Na skupinové fázi lze v „Nastavení monitoru“ (dostupné ze stránky
-  turnaje pro adminy/editory) zapnout automatické střídání tabulky pořadí
-  s klasickou křížovou tabulkou (kdo s kým a jak hrál) a nastavit, jak
-  dlouho se má každá z nich zobrazovat.
+  turnaje pro adminy/editory) zvlášť zapnout/vypnout tabulku pořadí a
+  klasickou křížovou tabulku (kdo s kým a jak hrál) a nastavit, jak dlouho
+  se má každá z nich zobrazovat. Když jsou zapnuté obě, monitor mezi nimi
+  automaticky střídá; když je zapnutá jen jedna, zůstává zobrazená natrvalo
+  bez překlápění.
 
 ## Instalace a spuštění
 

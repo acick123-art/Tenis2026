@@ -141,10 +141,26 @@ def monitor_settings(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
 
     if request.method == "POST":
-        rotation_enabled = request.form.get("monitor_rotation_enabled") == "on"
+        show_standings = request.form.get("monitor_show_standings") == "on"
+        show_crosstable = request.form.get("monitor_show_crosstable") == "on"
         standings_seconds = request.form.get("monitor_standings_seconds", type=int)
         crosstable_seconds = request.form.get("monitor_crosstable_seconds", type=int)
 
+        # Reflect what was actually submitted back into the (uncommitted)
+        # tournament object so a rejected form redisplays the attempted
+        # values instead of silently reverting to whatever was saved
+        # before - otherwise an unchecked box you just unchecked appears
+        # checked again, looking like the click didn't register.
+        tournament.monitor_show_standings = show_standings
+        tournament.monitor_show_crosstable = show_crosstable
+        if standings_seconds is not None:
+            tournament.monitor_standings_seconds = standings_seconds
+        if crosstable_seconds is not None:
+            tournament.monitor_crosstable_seconds = crosstable_seconds
+
+        if not show_standings and not show_crosstable:
+            flash("Aspoň jedno zobrazení (tabulka pořadí nebo křížová tabulka) musí zůstat zapnuté.", "error")
+            return render_template("tournaments/monitor_settings.html", tournament=tournament)
         if standings_seconds is None or not (MONITOR_SECONDS_MIN <= standings_seconds <= MONITOR_SECONDS_MAX):
             flash(f"Doba zobrazení tabulky pořadí musí být {MONITOR_SECONDS_MIN}–{MONITOR_SECONDS_MAX} sekund.", "error")
             return render_template("tournaments/monitor_settings.html", tournament=tournament)
@@ -152,7 +168,8 @@ def monitor_settings(tournament_id):
             flash(f"Doba zobrazení klasické tabulky musí být {MONITOR_SECONDS_MIN}–{MONITOR_SECONDS_MAX} sekund.", "error")
             return render_template("tournaments/monitor_settings.html", tournament=tournament)
 
-        tournament.monitor_rotation_enabled = rotation_enabled
+        tournament.monitor_show_standings = show_standings
+        tournament.monitor_show_crosstable = show_crosstable
         tournament.monitor_standings_seconds = standings_seconds
         tournament.monitor_crosstable_seconds = crosstable_seconds
         db.session.commit()

@@ -36,16 +36,19 @@ def make_group_stage_tournament(client, name="Rotation Cup"):
     return tournament
 
 
-def test_monitor_rotation_disabled_by_default(admin_client, app):
+def test_monitor_defaults_to_standings_only(admin_client, app):
     tournament = make_group_stage_tournament(admin_client)
-    assert tournament.monitor_rotation_enabled is False
+    assert tournament.monitor_show_standings is True
+    assert tournament.monitor_show_crosstable is False
     assert tournament.monitor_standings_seconds == 8
     assert tournament.monitor_crosstable_seconds == 8
 
     resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
     assert resp.status_code == 200
-    assert b"Krosov\xc3\xa1 tabulka" not in resp.data  # crosstable slide isn't rendered at all
+    assert b"K\xc5\x99\xc3\xado\xc5\xbeov\xc3\xa1 tabulka" not in resp.data  # crosstable slide isn't rendered at all
     assert b"Po\xc5\x99ad\xc3\xad ve skupin\xc3\xa1ch" in resp.data
+    assert b'data-slide="standings"' in resp.data
+    assert b"hidden" not in resp.data  # only one slide - nothing to hide, no flipping
 
 
 def test_monitor_settings_requires_staff_role(client, app):
@@ -63,13 +66,14 @@ def test_monitor_settings_requires_staff_role(client, app):
     assert resp.status_code == 403
 
 
-def test_admin_can_enable_rotation_and_set_durations(admin_client, app):
+def test_admin_can_enable_both_and_set_durations(admin_client, app):
     tournament = make_group_stage_tournament(admin_client)
 
     resp = admin_client.post(
         f"/tournaments/{tournament.id}/monitor-settings",
         data={
-            "monitor_rotation_enabled": "on",
+            "monitor_show_standings": "on",
+            "monitor_show_crosstable": "on",
             "monitor_standings_seconds": "5",
             "monitor_crosstable_seconds": "12",
         },
@@ -77,7 +81,8 @@ def test_admin_can_enable_rotation_and_set_durations(admin_client, app):
     )
     assert resp.status_code == 200
     db.session.refresh(tournament)
-    assert tournament.monitor_rotation_enabled is True
+    assert tournament.monitor_show_standings is True
+    assert tournament.monitor_show_crosstable is True
     assert tournament.monitor_standings_seconds == 5
     assert tournament.monitor_crosstable_seconds == 12
 
@@ -90,13 +95,74 @@ def test_admin_can_enable_rotation_and_set_durations(admin_client, app):
     assert b"12 * 1000" in monitor_resp.data
 
 
+def test_crosstable_only_shows_statically_without_flipping(admin_client, app):
+    tournament = make_group_stage_tournament(admin_client)
+
+    resp = admin_client.post(
+        f"/tournaments/{tournament.id}/monitor-settings",
+        data={
+            "monitor_show_crosstable": "on",
+            "monitor_standings_seconds": "8",
+            "monitor_crosstable_seconds": "8",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    db.session.refresh(tournament)
+    assert tournament.monitor_show_standings is False
+    assert tournament.monitor_show_crosstable is True
+
+    monitor_resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
+    assert monitor_resp.status_code == 200
+    assert b'data-slide="standings"' not in monitor_resp.data
+    assert b'data-slide="crosstable"' in monitor_resp.data
+    assert b"hidden" not in monitor_resp.data  # only one slide shown - nothing gets hidden, no rotation script
+    assert b"Po\xc5\x99ad\xc3\xad ve skupin\xc3\xa1ch" not in monitor_resp.data
+
+
+def test_standings_only_is_the_explicit_choice_too(admin_client, app):
+    tournament = make_group_stage_tournament(admin_client)
+
+    resp = admin_client.post(
+        f"/tournaments/{tournament.id}/monitor-settings",
+        data={
+            "monitor_show_standings": "on",
+            "monitor_standings_seconds": "8",
+            "monitor_crosstable_seconds": "8",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    db.session.refresh(tournament)
+    assert tournament.monitor_show_standings is True
+    assert tournament.monitor_show_crosstable is False
+
+    monitor_resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
+    assert b'data-slide="crosstable"' not in monitor_resp.data
+    assert b"hidden" not in monitor_resp.data
+
+
+def test_monitor_settings_rejects_disabling_both(admin_client, app):
+    tournament = make_group_stage_tournament(admin_client)
+
+    resp = admin_client.post(
+        f"/tournaments/{tournament.id}/monitor-settings",
+        data={"monitor_standings_seconds": "8", "monitor_crosstable_seconds": "8"},  # both checkboxes omitted
+        follow_redirects=True,
+    )
+    assert "zůstat zapnuté".encode() in resp.data
+    db.session.refresh(tournament)
+    assert tournament.monitor_show_standings is True  # unchanged, save was rejected
+
+
 def test_monitor_settings_rejects_out_of_range_duration(admin_client, app):
     tournament = make_group_stage_tournament(admin_client)
 
     resp = admin_client.post(
         f"/tournaments/{tournament.id}/monitor-settings",
         data={
-            "monitor_rotation_enabled": "on",
+            "monitor_show_standings": "on",
+            "monitor_show_crosstable": "on",
             "monitor_standings_seconds": "1",  # below the 2s minimum
             "monitor_crosstable_seconds": "8",
         },
@@ -104,21 +170,4 @@ def test_monitor_settings_rejects_out_of_range_duration(admin_client, app):
     )
     assert "2\xe2\x80\x93300".encode() in resp.data or "musí být".encode() in resp.data
     db.session.refresh(tournament)
-    assert tournament.monitor_rotation_enabled is False  # unchanged, save was rejected
-
-
-def test_disabling_rotation_removes_crosstable_slide(admin_client, app):
-    tournament = make_group_stage_tournament(admin_client)
-    admin_client.post(
-        f"/tournaments/{tournament.id}/monitor-settings",
-        data={"monitor_rotation_enabled": "on", "monitor_standings_seconds": "8", "monitor_crosstable_seconds": "8"},
-    )
-    admin_client.post(
-        f"/tournaments/{tournament.id}/monitor-settings",
-        data={"monitor_standings_seconds": "8", "monitor_crosstable_seconds": "8"},  # checkbox omitted = off
-    )
-    db.session.refresh(tournament)
-    assert tournament.monitor_rotation_enabled is False
-
-    resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
-    assert b'data-slide="crosstable"' not in resp.data
+    assert tournament.monitor_show_crosstable is False  # unchanged, save was rejected

@@ -8,24 +8,31 @@
   </p>
 
   <div class="card">
-    <h2>Překlápění zobrazení na monitoru</h2>
+    <h2>Zobrazení na monitoru</h2>
     <p class="match-score">
-      Na skupinové fázi monitoru se dá tabulka pořadí automaticky střídat s
-      klasickou křížovou tabulkou (kdo s kým a jak hrál). Pokud je vypnuté,
-      zobrazuje se pořád jen tabulka pořadí.
+      Na skupinové fázi monitoru vyber, co se má zobrazovat: tabulka pořadí,
+      klasická křížová tabulka (kdo s kým a jak hrál), nebo obojí - v tom
+      případě se mezi nimi bude automaticky střídat po nastavené době. Když
+      necháš zapnuté jen jedno z nich, žádné střídání neprobíhá a zůstane
+      zobrazené natrvalo.
     </p>
     <form method="post">
       {{ csrf_field() }}
       <label>
-        <input type="checkbox" name="monitor_rotation_enabled" {% if tournament.monitor_rotation_enabled %}checked{% endif %}>
-        Automaticky střídat zobrazení
+        <input type="checkbox" name="monitor_show_standings" {% if tournament.monitor_show_standings %}checked{% endif %}>
+        Zobrazovat tabulku pořadí
       </label>
 
-      <label for="monitor_standings_seconds">Doba zobrazení tabulky pořadí (sekundy)</label>
+      <label for="monitor_standings_seconds">Doba zobrazení tabulky pořadí, pokud se střídá (sekundy)</label>
       <input type="number" id="monitor_standings_seconds" name="monitor_standings_seconds" class="field"
              min="2" max="300" value="{{ tournament.monitor_standings_seconds }}">
 
-      <label for="monitor_crosstable_seconds">Doba zobrazení křížové tabulky (sekundy)</label>
+      <label>
+        <input type="checkbox" name="monitor_show_crosstable" {% if tournament.monitor_show_crosstable %}checked{% endif %}>
+        Zobrazovat křížovou tabulku
+      </label>
+
+      <label for="monitor_crosstable_seconds">Doba zobrazení křížové tabulky, pokud se střídá (sekundy)</label>
       <input type="number" id="monitor_crosstable_seconds" name="monitor_crosstable_seconds" class="field"
              min="2" max="300" value="{{ tournament.monitor_crosstable_seconds }}">
 
