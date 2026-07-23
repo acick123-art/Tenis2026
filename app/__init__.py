@@ -5,7 +5,7 @@ from flask import Flask
 from flask_wtf.csrf import generate_csrf
 from markupsafe import Markup
 
-from app.extensions import csrf, db, login_manager, socketio
+from app.extensions import csrf, db, login_manager, migrate, socketio
 
 
 DEFAULT_DEV_SECRET_KEY = "dev-secret-key"
@@ -37,6 +37,7 @@ def create_app(config_overrides=None):
 
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)
+    migrate.init_app(app, db)
     csrf.init_app(app)
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
@@ -64,8 +65,14 @@ def create_app(config_overrides=None):
     app.register_blueprint(rankings_bp)
     app.register_blueprint(scoring_bp)
 
-    with app.app_context():
-        db.create_all()
+    if app.config.get("TESTING"):
+        # Tests run against a throwaway (usually in-memory) database with no
+        # migration history to speak of - just build the schema directly
+        # from the current models. Everywhere else, schema changes go
+        # through Flask-Migrate (`flask db upgrade`) so an existing database
+        # gets ALTERed forward instead of silently staying stale.
+        with app.app_context():
+            db.create_all()
 
     @app.route("/")
     def index():

@@ -37,6 +37,7 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
+flask --app run.py db upgrade
 python run.py
 ```
 
@@ -48,6 +49,7 @@ Na Windows se Python typicky volá přes launcher `py`, ne `python3`.
 py -m venv venv
 venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+flask --app run.py db upgrade
 python run.py
 ```
 
@@ -65,6 +67,29 @@ aktivuješ stejným příkazem (`venv\Scripts\Activate.ps1` resp.
 Aplikace poběží na `http://127.0.0.1:5000`. Data se ukládají do SQLite
 databáze v adresáři `instance/`. `run.py` spouští appku přes
 `socketio.run()`, což je potřeba pro fungování živého skórování.
+
+### Databázové migrace
+
+Schéma databáze se spravuje přes Flask-Migrate (Alembic) — appka si
+tabulky sama nevytváří, takže **`flask db upgrade` je potřeba spustit i
+při prvním nastavení** (viz výše).
+
+Pokud jsi appku už dřív spouštěl a narazil jsi na chybu typu
+`no such column: ...` – tvoje databáze byla založená ještě před zavedením
+migrací. Jednorázově smaž `instance/tenis2026.db` (je to jen lokální
+vývojová databáze) a spusť `flask --app run.py db upgrade` znovu; od teď
+už další změny modelu projdou přes migraci a data v databázi zůstanou.
+
+Po každé změně v `app/models.py`:
+
+```bash
+flask --app run.py db migrate -m "popis změny"
+flask --app run.py db upgrade
+```
+
+Vygenerovaný migrační skript v `migrations/versions/` stojí za to
+před commitnutím zkontrolovat (Alembic autogenerování občas potřebuje
+ruční douladění, např. u přejmenování sloupce).
 
 ### Vytvoření prvního administrátora
 
