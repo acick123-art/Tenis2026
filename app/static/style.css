@@ -243,7 +243,12 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
   border: 1px solid var(--border);
 }
 
-.crosstable thead th { color: var(--muted); font-weight: 600; text-transform: uppercase; }
+.crosstable thead th {
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  vertical-align: bottom;
+}
 
 .crosstable th:first-child, .crosstable td:first-child {
   position: sticky;
@@ -251,6 +256,19 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
   background: var(--card);
   text-align: left;
   font-weight: 600;
+}
+
+/* Sticky cells need their own background painted - a plain `tr.flash-success`
+   background doesn't show through a sticky child, so the qualifying-row
+   highlight has to be repeated here explicitly. */
+.crosstable tr.flash-success th:first-child,
+.crosstable tr.flash-success td:first-child {
+  background: #d9f0df;
+}
+
+.crosstable-self {
+  color: var(--muted);
+  background: var(--bg);
 }
 
 /*
@@ -264,7 +282,6 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
   min-width: 2.2em;
   max-width: 2.2em;
   padding: 0.4rem 0.1rem;
-  vertical-align: bottom;
 }
 
 .crosstable-col-head span {
@@ -274,7 +291,6 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
   display: inline-block;
 }
 
-.crosstable-self { color: var(--muted); }
 .score-inprogress { color: var(--error); font-weight: 700; }
 
 /*
