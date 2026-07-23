@@ -45,9 +45,9 @@
                       {% for entry in crosstable.entries %}
                         <th class="crosstable-col-head"><span>{{ entry.short_label }}</span></th>
                       {% endfor %}
-                      <th>Skóre</th>
-                      <th>Body</th>
-                      <th>Pořadí</th>
+                      <th class="crosstable-extra-col">Skóre</th>
+                      <th class="crosstable-extra-col">Body</th>
+                      <th class="crosstable-extra-col">Pořadí</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -56,16 +56,24 @@
                         <th>{{ line.row.entry.short_label }}</th>
                         {% for cell in line.cells %}
                           {% if cell.self %}
-                            <td class="crosstable-self">×</td>
+                            <td class="crosstable-self crosstable-score-cell">
+                              <div class="crosstable-cell-square"><span>×</span></div>
+                            </td>
                           {% elif cell.score %}
-                            <td {% if cell.in_progress %}class="score-inprogress"{% endif %}>{{ cell.score }}</td>
+                            <td class="crosstable-score-cell">
+                              <div class="crosstable-cell-square">
+                                <span {% if cell.in_progress %}class="score-inprogress"{% endif %}>{{ cell.score }}</span>
+                              </div>
+                            </td>
                           {% else %}
-                            <td>—</td>
+                            <td class="crosstable-score-cell">
+                              <div class="crosstable-cell-square"><span>—</span></div>
+                            </td>
                           {% endif %}
                         {% endfor %}
-                        <td>{{ line.row.points_won }}:{{ line.row.points_lost }}</td>
-                        <td>{{ line.row.wins }}</td>
-                        <td>{{ line.row.rank }}</td>
+                        <td class="crosstable-extra-col">{{ line.row.points_won }}:{{ line.row.points_lost }}</td>
+                        <td class="crosstable-extra-col">{{ line.row.wins }}</td>
+                        <td class="crosstable-extra-col">{{ line.row.rank }}</td>
                       </tr>
                     {% endfor %}
                   </tbody>

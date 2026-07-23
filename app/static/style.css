@@ -232,7 +232,8 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
 
 .monitor-view .crosstable {
   font-size: 0.7em;
-  width: auto;
+  width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   white-space: nowrap;
 }
@@ -241,6 +242,34 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
   text-align: center;
   padding: 0.5rem 0.5rem;
   border: 1px solid var(--border);
+}
+
+.crosstable th:first-child, .crosstable td:first-child { width: 14%; }
+.crosstable-extra-col { width: 12%; }
+
+/*
+ * `aspect-ratio` doesn't take effect on <td> - its size comes from the
+ * table layout algorithm, not the normal box-sizing one aspect-ratio
+ * hooks into. Squaring it needs the older percentage-padding trick
+ * instead: padding-top as a % is resolved against the *width* of the
+ * element it's set on, so a width:100% box with padding-top:100% always
+ * ends up exactly as tall as it is wide, whatever that width turns out
+ * to be once table-layout: fixed has divided up the row.
+ */
+.crosstable-score-cell { padding: 0.2rem; }
+
+.crosstable-cell-square {
+  position: relative;
+  width: 100%;
+  padding-top: 100%;
+}
+
+.crosstable-cell-square span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .crosstable thead th {
@@ -274,13 +303,13 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
 /*
  * Column headers for the per-team score columns are rotated onto their
  * side - a full-width "TEAM 12" per column adds up fast with more than a
- * handful of teams and forces horizontal scrolling; standing the label up
- * lets the column itself shrink to just the score's width ("12:8").
+ * handful of teams and forces horizontal scrolling. Standing the label up
+ * lets these columns share whatever width is left over (table-layout:
+ * fixed + explicit widths on the row-label and Skóre/Body/Pořadí columns
+ * above), evenly, instead of each needing its own team-name-sized column.
  */
 .crosstable-col-head {
   height: 6em;
-  min-width: 2.2em;
-  max-width: 2.2em;
   padding: 0.4rem 0.1rem;
 }
 
