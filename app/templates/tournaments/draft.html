@@ -69,6 +69,8 @@
     {% endif %}
   </div>
 
+  {% include "tournaments/_referees_card.html" %}
+
   <div class="card" id="entries-card">
     <h2>{{ "Přihlášené týmy" if tournament.is_doubles else "Přihlášení hráči" }} ({{ tournament.entries|length }})</h2>
     {% if tournament.entries %}
@@ -207,10 +209,14 @@
       <div class="card">
         <h2>Generovat rozpis skupin</h2>
         <p>Vygeneruje round-robin rozpis zápasů pro každou skupinu a rozvrhne je na kurty. Všechny přihlášky musí mít přiřazenou skupinu.</p>
+        {% if not tournament.referee_assignments %}
+          <p class="match-score">Nejdřív je potřeba přiřadit aspoň jednoho rozhodčího.</p>
+        {% endif %}
         <form method="post" action="{{ url_for('tournaments.generate_group_schedule', tournament_id=tournament.id) }}"
               onsubmit="return confirm('Vygenerovat rozpis skupinové fáze?');">
           {{ csrf_field() }}
-          <button class="btn" type="submit" {% if tournament.entries|length < 2 or not tournament.courts %}disabled{% endif %}>
+          <button class="btn" type="submit"
+                  {% if tournament.entries|length < 2 or not tournament.courts or not tournament.referee_assignments %}disabled{% endif %}>
             Vygenerovat rozpis skupin
           </button>
         </form>
@@ -219,10 +225,14 @@
       <div class="card">
         <h2>Generovat pavouk</h2>
         <p>Nasazení určuje pořadí v pavouku (1 = nejvyšší nasazení). Po vygenerování už nelze přihlášky měnit.</p>
+        {% if not tournament.referee_assignments %}
+          <p class="match-score">Nejdřív je potřeba přiřadit aspoň jednoho rozhodčího.</p>
+        {% endif %}
         <form method="post" action="{{ url_for('tournaments.generate_bracket', tournament_id=tournament.id) }}"
               onsubmit="return confirm('Vygenerovat pavouk pro {{ tournament.entries|length }} {{ "týmů" if tournament.is_doubles else "hráčů" }}?');">
           {{ csrf_field() }}
-          <button class="btn" type="submit" {% if tournament.entries|length < 2 %}disabled{% endif %}>
+          <button class="btn" type="submit"
+                  {% if tournament.entries|length < 2 or not tournament.referee_assignments %}disabled{% endif %}>
             Vygenerovat pavouk
           </button>
         </form>

@@ -1,0 +1,43 @@
+{% set can_manage_referees = current_user.is_authenticated and current_user.role in ("admin", "editor") %}
+<div class="card" id="referees-card">
+  <h2>Rozhodčí ({{ tournament.referee_assignments|length }})</h2>
+  {% if tournament.referee_assignments %}
+    <ul>
+      {% for assignment in tournament.referee_assignments %}
+        <li>
+          {{ assignment.user.full_name }}
+          {% if can_manage_referees %}
+            <form class="inline" method="post"
+                  action="{{ url_for('tournaments.delete_referee', tournament_id=tournament.id, referee_id=assignment.id) }}">
+              {{ csrf_field() }}
+              <button class="btn btn-danger btn-small" type="submit">Odebrat</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>Zatím žádní přiřazení rozhodčí. Bez aspoň jednoho nepůjde spustit turnaj.</p>
+  {% endif %}
+  {% if can_manage_referees %}
+    {% if available_referees %}
+      <form method="post" action="{{ url_for('tournaments.add_referee', tournament_id=tournament.id) }}">
+        {{ csrf_field() }}
+        <label for="referee_user_id">Přidat rozhodčího</label>
+        <select id="referee_user_id" name="user_id" class="field" required>
+          {% for user in available_referees %}
+            <option value="{{ user.id }}">{{ user.full_name }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn" type="submit">Přidat</button>
+      </form>
+    {% else %}
+      <p>
+        Není koho přidat - buď žádný účet s rolí rozhodčí neexistuje, nebo jsou už všichni přiřazení.
+        {% if current_user.is_admin %}
+          <a href="{{ url_for('users.new_user') }}">Přidat nový účet</a>
+        {% endif %}
+      </p>
+    {% endif %}
+  {% endif %}
+</div>

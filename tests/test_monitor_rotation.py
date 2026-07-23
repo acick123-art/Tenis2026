@@ -1,5 +1,6 @@
 from app.extensions import db
 from app.models import Group, Match, Player, Tournament, User
+from conftest import assign_referee
 
 
 def make_user(username, password, role):
@@ -31,6 +32,7 @@ def make_group_stage_tournament(client, name="Rotation Cup"):
             f"/tournaments/{tournament.id}/entries",
             data={"player_id": players[player_name].id, "group_id": group.id},
         )
+    assign_referee(tournament.id)
     client.post(f"/tournaments/{tournament.id}/groups/schedule")
     db.session.refresh(tournament)
     return tournament

@@ -1,5 +1,5 @@
 from app.extensions import db
-from app.models import Match, Player, Tournament, TournamentEntry, User
+from app.models import Match, Player, Tournament, TournamentEntry, TournamentReferee, User
 
 
 def make_group_match(app, points_to_win=4):
@@ -36,6 +36,8 @@ def test_referee_can_start_and_score_match(app, client):
     user.set_password("pw")
     db.session.add(user)
     db.session.commit()
+    db.session.add(TournamentReferee(tournament_id=tournament.id, user_id=user.id))
+    db.session.commit()
     client.post("/login", data={"username": "ref1", "password": "pw"})
 
     resp = client.get(f"/tournaments/{tournament.id}/matches/{match.id}/score")
@@ -66,6 +68,8 @@ def test_undo_via_http(app, client):
     user.set_password("pw")
     db.session.add(user)
     db.session.commit()
+    db.session.add(TournamentReferee(tournament_id=tournament.id, user_id=user.id))
+    db.session.commit()
     client.post("/login", data={"username": "ref2", "password": "pw"})
 
     client.post(f"/tournaments/{tournament.id}/matches/{match.id}/start")
@@ -82,6 +86,8 @@ def test_invalid_entry_id_returns_400(app, client):
     user = User(username="ref3", role=User.ROLE_REFEREE, first_name="R", last_name="F")
     user.set_password("pw")
     db.session.add(user)
+    db.session.commit()
+    db.session.add(TournamentReferee(tournament_id=tournament.id, user_id=user.id))
     db.session.commit()
     client.post("/login", data={"username": "ref3", "password": "pw"})
 

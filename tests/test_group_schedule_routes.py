@@ -1,5 +1,6 @@
 from app.extensions import db
 from app.models import Group, Match, Player, Tournament
+from conftest import assign_referee
 
 
 def test_generate_group_schedule_via_http(admin_client, app):
@@ -22,6 +23,7 @@ def test_generate_group_schedule_via_http(admin_client, app):
             data={"player_id": players[name].id, "group_id": group.id},
         )
 
+    assign_referee(tournament.id)
     resp = client.post(f"/tournaments/{tournament.id}/groups/schedule")
     assert resp.status_code == 302
 

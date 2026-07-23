@@ -9,6 +9,7 @@ sure the phases actually compose into one working tournament.
 
 from app.extensions import db
 from app.models import Group, Match, Player, Tournament, TournamentEntry, User
+from conftest import assign_referee
 
 
 def create_player(client, name):
@@ -51,6 +52,7 @@ def test_full_tournament_lifecycle_groups_to_bracket_to_rankings(admin_client, a
     for name in ["B1", "B2", "B3"]:
         client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id, "group_id": group_b.id})
 
+    assign_referee(tournament.id)
     resp = client.post(f"/tournaments/{tournament.id}/groups/schedule")
     assert resp.status_code == 302
     db.session.refresh(tournament)
@@ -117,14 +119,17 @@ def test_referee_role_can_run_the_whole_scoring_flow_but_not_admin_actions(app, 
     players = {p.name: p for p in Player.query.all()}
     for name in ["X", "Y"]:
         client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id})
-    client.post(f"/tournaments/{tournament.id}/generate")
-    client.post("/logout")
 
-    # Now a referee scores the match.
     referee = User(username="ref", role=User.ROLE_REFEREE, first_name="R", last_name="F")
     referee.set_password("refpw")
     db.session.add(referee)
     db.session.commit()
+    assign_referee(tournament.id, username="ref")
+
+    client.post(f"/tournaments/{tournament.id}/generate")
+    client.post("/logout")
+
+    # Now the assigned referee scores the match.
     client.post("/login", data={"username": "ref", "password": "refpw"})
 
     match = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET).first()

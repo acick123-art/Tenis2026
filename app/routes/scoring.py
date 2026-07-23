@@ -1,15 +1,13 @@
 from flask import Blueprint, jsonify, render_template, request
 from flask_login import login_required
 
-from app.access_control import roles_required
+from app.access_control import match_access_required
 from app.extensions import db, socketio
 from app.live_updates import notify_tournament
-from app.models import Match, Tournament, User
+from app.models import Match, Tournament
 from app.scoring_engine import ScoringError, add_point, get_score_summary, start_match, undo_last_point
 
 scoring_bp = Blueprint("scoring", __name__, url_prefix="/tournaments/<int:tournament_id>/matches/<int:match_id>")
-
-MATCH_ROLES = (User.ROLE_ADMIN, User.ROLE_EDITOR, User.ROLE_REFEREE)
 
 
 def _get_match(tournament_id, match_id):
@@ -25,7 +23,7 @@ def _broadcast(match):
 
 @scoring_bp.route("/score")
 @login_required
-@roles_required(*MATCH_ROLES)
+@match_access_required
 def score_match(tournament_id, match_id):
     tournament, match = _get_match(tournament_id, match_id)
     return render_template(
@@ -38,7 +36,7 @@ def score_match(tournament_id, match_id):
 
 @scoring_bp.route("/start", methods=["POST"])
 @login_required
-@roles_required(*MATCH_ROLES)
+@match_access_required
 def start(tournament_id, match_id):
     tournament, match = _get_match(tournament_id, match_id)
     try:
@@ -54,7 +52,7 @@ def start(tournament_id, match_id):
 
 @scoring_bp.route("/point", methods=["POST"])
 @login_required
-@roles_required(*MATCH_ROLES)
+@match_access_required
 def point(tournament_id, match_id):
     tournament, match = _get_match(tournament_id, match_id)
     entry_id = request.form.get("entry_id", type=int)
@@ -72,7 +70,7 @@ def point(tournament_id, match_id):
 
 @scoring_bp.route("/undo", methods=["POST"])
 @login_required
-@roles_required(*MATCH_ROLES)
+@match_access_required
 def undo(tournament_id, match_id):
     tournament, match = _get_match(tournament_id, match_id)
 

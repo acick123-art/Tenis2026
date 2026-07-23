@@ -1,5 +1,6 @@
 from app.extensions import db
 from app.models import Group, Match, MatchSet, Player, Tournament
+from conftest import assign_referee
 
 
 def test_generate_bracket_from_groups_via_http(admin_client, app):
@@ -22,6 +23,7 @@ def test_generate_bracket_from_groups_via_http(admin_client, app):
     client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players["B1"].id, "group_id": group_b.id})
     client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players["B2"].id, "group_id": group_b.id})
 
+    assign_referee(tournament.id)
     client.post(f"/tournaments/{tournament.id}/groups/schedule")
     db.session.refresh(tournament)
     assert tournament.status == Tournament.STATUS_GROUP_STAGE

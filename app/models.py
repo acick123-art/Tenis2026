@@ -139,6 +139,9 @@ class Tournament(db.Model):
         "Court", back_populates="tournament", cascade="all, delete-orphan",
         order_by="Court.name",
     )
+    referee_assignments = db.relationship(
+        "TournamentReferee", back_populates="tournament", cascade="all, delete-orphan",
+    )
 
     @property
     def is_doubles(self):
@@ -151,8 +154,39 @@ class Tournament(db.Model):
     def matches_in_round(self, round_number):
         return [m for m in self.matches if m.round == round_number]
 
+    def can_be_scored_by(self, user):
+        """Admins/editors can score any tournament; a referee only the
+        ones they've been explicitly assigned to via TournamentReferee."""
+        if not user.is_authenticated:
+            return False
+        if user.role in (User.ROLE_ADMIN, User.ROLE_EDITOR):
+            return True
+        if user.role == User.ROLE_REFEREE:
+            return any(a.user_id == user.id for a in self.referee_assignments)
+        return False
+
     def __repr__(self):
         return f"<Tournament {self.name}>"
+
+
+class TournamentReferee(db.Model):
+    """Assigns a user with the 'rozhodci' role to a tournament. A referee
+    can only score matches for tournaments they're assigned to this way -
+    admins and editors aren't scoped by this at all (see
+    Tournament.can_be_scored_by)."""
+
+    __tablename__ = "tournament_referees"
+
+    id = db.Column(db.Integer, primary_key=True)
+    tournament_id = db.Column(db.Integer, db.ForeignKey("tournaments.id"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+
+    tournament = db.relationship("Tournament", back_populates="referee_assignments")
+    user = db.relationship("User")
+
+    __table_args__ = (
+        db.UniqueConstraint("tournament_id", "user_id", name="uq_tournament_referee"),
+    )
 
 
 class Group(db.Model):

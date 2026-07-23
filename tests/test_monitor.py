@@ -1,5 +1,6 @@
 from app.extensions import db
 from app.models import Group, Match, MatchSet, Player, Tournament
+from conftest import assign_referee
 
 
 def test_monitor_pending_for_draft_tournament(client, app):
@@ -37,6 +38,7 @@ def test_monitor_shows_group_standings(admin_client, app):
             f"/tournaments/{tournament.id}/entries",
             data={"player_id": players[name].id, "group_id": group.id},
         )
+    assign_referee(tournament.id)
     client.post(f"/tournaments/{tournament.id}/groups/schedule")
 
     resp = client.get(f"/tournaments/{tournament.id}/monitor")
@@ -55,6 +57,7 @@ def test_monitor_shows_bracket(admin_client, app):
     players = {p.name: p for p in Player.query.all()}
     for name in ["A", "B"]:
         client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id})
+    assign_referee(tournament.id)
     client.post(f"/tournaments/{tournament.id}/generate")
 
     resp = client.get(f"/tournaments/{tournament.id}/monitor")

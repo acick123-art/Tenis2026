@@ -11,6 +11,11 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   přes Werkzeug (PBKDF2 se solí na uživatele, ne statický klíč jako
   v originále). Veřejné (nepřihlášené) prohlížení turnajů, žebříčku
   a rozpisů zůstává dostupné všem.
+- **Rozhodčí u turnaje** – ke každému turnaji admin/editor přiřadí jednoho
+  nebo víc účtů s rolí rozhodčí (karta „Rozhodčí“ na stránce turnaje, ve
+  všech fázích). Rozhodčí smí skórovat jen zápasy turnajů, ke kterým je
+  takhle přiřazený (admin/editor můžou skórovat kdykoliv/kdekoliv) a rozpis
+  skupin ani pavouk nejde vygenerovat, dokud není přiřazený aspoň jeden.
 - **Hráči a turnaje** – evidence hráčů, turnaje ve formátu dvouhra nebo
   čtyřhra (u čtyřhry se dva hráči zapisují jako tým; stejný hráč nejde
   vybrat na obě pozice a týmu lze zadat vlastní jednoznačný název).

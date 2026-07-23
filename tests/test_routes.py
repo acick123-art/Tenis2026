@@ -1,5 +1,6 @@
 from app.extensions import db
 from app.models import Match, Player, Tournament, TournamentEntry
+from conftest import assign_referee
 
 
 def create_player(client, name):
@@ -39,6 +40,7 @@ def test_full_singles_tournament_via_http(admin_client, app):
         resp = client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": player.id})
         assert resp.status_code == 302
 
+    assign_referee(tournament.id)
     resp = client.post(f"/tournaments/{tournament.id}/generate")
     assert resp.status_code == 302
 
@@ -96,6 +98,7 @@ def test_full_doubles_tournament_via_http(admin_client, app):
 
     assert TournamentEntry.query.filter_by(tournament_id=tournament.id).count() == 2
 
+    assign_referee(tournament.id)
     resp = client.post(f"/tournaments/{tournament.id}/generate")
     assert resp.status_code == 302
 

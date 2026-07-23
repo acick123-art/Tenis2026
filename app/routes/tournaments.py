@@ -3,18 +3,17 @@ from datetime import date
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
-from app.access_control import roles_required
+from app.access_control import match_access_required, roles_required
 from app.bracket import build_bracket, advance_winner, finalize_tournament, is_tournament_complete
 from app.extensions import db
 from app.live_updates import notify_tournament
-from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, User
+from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, TournamentReferee, User
 from app.round_robin import build_group_schedule
 from app.standings import build_crosstable, compute_standings, seed_bracket_from_groups
 
 tournaments_bp = Blueprint("tournaments", __name__, url_prefix="/tournaments")
 
 STAFF_ROLES = (User.ROLE_ADMIN, User.ROLE_EDITOR)
-MATCH_ROLES = (User.ROLE_ADMIN, User.ROLE_EDITOR, User.ROLE_REFEREE)
 
 
 @tournaments_bp.route("/")
@@ -91,9 +90,18 @@ def _bracket_context(tournament):
     return {"rounds": rounds, "results": results}
 
 
+def _available_referees(tournament):
+    assigned_user_ids = {a.user_id for a in tournament.referee_assignments}
+    query = User.query.filter_by(role=User.ROLE_REFEREE)
+    if assigned_user_ids:
+        query = query.filter(~User.id.in_(assigned_user_ids))
+    return query.order_by(User.username).all()
+
+
 @tournaments_bp.route("/<int:tournament_id>")
 def show_tournament(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
+    available_referees = _available_referees(tournament)
 
     if tournament.status == Tournament.STATUS_DRAFT:
         entered_player_ids = set()
@@ -104,13 +112,20 @@ def show_tournament(tournament_id):
             if entered_player_ids else Player.query.order_by(Player.name).all()
         )
         return render_template(
-            "tournaments/draft.html", tournament=tournament, available_players=available_players
+            "tournaments/draft.html", tournament=tournament, available_players=available_players,
+            available_referees=available_referees,
         )
 
     if tournament.status == Tournament.STATUS_GROUP_STAGE:
-        return render_template("tournaments/groups.html", tournament=tournament, **_group_stage_context(tournament))
+        return render_template(
+            "tournaments/groups.html", tournament=tournament, available_referees=available_referees,
+            **_group_stage_context(tournament),
+        )
 
-    return render_template("tournaments/bracket.html", tournament=tournament, **_bracket_context(tournament))
+    return render_template(
+        "tournaments/bracket.html", tournament=tournament, available_referees=available_referees,
+        **_bracket_context(tournament),
+    )
 
 
 @tournaments_bp.route("/<int:tournament_id>/monitor")
@@ -407,6 +422,41 @@ def delete_court(tournament_id, court_id):
     return _redirect_to_draft(tournament, "courts-card")
 
 
+@tournaments_bp.route("/<int:tournament_id>/referees", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def add_referee(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+
+    user_id = request.form.get("user_id", type=int)
+    user = User.query.filter_by(id=user_id, role=User.ROLE_REFEREE).first()
+    if user is None:
+        flash("Neplatný rozhodčí.", "error")
+        return _redirect_to_draft(tournament, "referees-card")
+
+    if TournamentReferee.query.filter_by(tournament_id=tournament.id, user_id=user.id).first():
+        flash(f"{user.full_name} už je k turnaji přiřazen(a).", "error")
+        return _redirect_to_draft(tournament, "referees-card")
+
+    db.session.add(TournamentReferee(tournament_id=tournament.id, user_id=user.id))
+    db.session.commit()
+    flash(f"{user.full_name} byl(a) přiřazen(a) jako rozhodčí.", "success")
+    return _redirect_to_draft(tournament, "referees-card")
+
+
+@tournaments_bp.route("/<int:tournament_id>/referees/<int:referee_id>/delete", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def delete_referee(tournament_id, referee_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+
+    assignment = TournamentReferee.query.filter_by(id=referee_id, tournament_id=tournament.id).first_or_404()
+    db.session.delete(assignment)
+    db.session.commit()
+    flash(f"{assignment.user.full_name} byl(a) odebrán(a) jako rozhodčí.", "success")
+    return _redirect_to_draft(tournament, "referees-card")
+
+
 @tournaments_bp.route("/<int:tournament_id>/groups/schedule", methods=["POST"])
 @login_required
 @roles_required(*STAFF_ROLES)
@@ -414,6 +464,9 @@ def generate_group_schedule(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     if tournament.status != Tournament.STATUS_DRAFT:
         abort(400, "Rozpis skupin už byl vygenerován.")
+    if not tournament.referee_assignments:
+        flash("Před vygenerováním rozpisu je potřeba přiřadit aspoň jednoho rozhodčího.", "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
     try:
         build_group_schedule(tournament)
@@ -434,6 +487,9 @@ def generate_bracket_from_groups(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     if tournament.status != Tournament.STATUS_GROUP_STAGE:
         abort(400, "Turnaj není ve skupinové fázi.")
+    if not tournament.referee_assignments:
+        flash("Před vygenerováním pavouku je potřeba přiřadit aspoň jednoho rozhodčího.", "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
     try:
         seed_bracket_from_groups(tournament)
@@ -456,6 +512,9 @@ def generate_bracket(tournament_id):
         abort(400, "Pavouk už byl vygenerován.")
     if tournament.groups:
         abort(400, "Turnaj má skupiny - nejprve vygeneruj rozpis skupin.")
+    if not tournament.referee_assignments:
+        flash("Před vygenerováním pavouku je potřeba přiřadit aspoň jednoho rozhodčího.", "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
     entries = sorted(tournament.entries, key=lambda e: e.seed)
     if len(entries) < 2:
@@ -471,7 +530,7 @@ def generate_bracket(tournament_id):
 
 @tournaments_bp.route("/<int:tournament_id>/matches/<int:match_id>/result", methods=["POST"])
 @login_required
-@roles_required(*MATCH_ROLES)
+@match_access_required
 def record_result(tournament_id, match_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     match = Match.query.filter_by(id=match_id, tournament_id=tournament.id).first_or_404()

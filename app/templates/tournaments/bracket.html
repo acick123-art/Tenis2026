@@ -31,7 +31,7 @@
               <div class="match-score">{{ match.score }}</div>
             {% endif %}
 
-            {% if match.is_ready and current_user.is_authenticated and current_user.role in ("admin", "editor", "rozhodci") %}
+            {% if match.is_ready and tournament.can_be_scored_by(current_user) %}
               <p><a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat naživo</a></p>
               <form class="match-form" method="post"
                     action="{{ url_for('tournaments.record_result', tournament_id=tournament.id, match_id=match.id) }}">
@@ -50,6 +50,8 @@
       </div>
     {% endfor %}
   </div>
+
+  {% include "tournaments/_referees_card.html" %}
 
   {% if results %}
     <div class="card">
