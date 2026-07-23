@@ -128,6 +128,18 @@ def monitor(tournament_id):
     return render_template("tournaments/monitor_pending.html", tournament=tournament)
 
 
+def _redirect_to_draft(tournament, anchor=None):
+    # Every draft-page action (add/remove a court, group or entry) redirects
+    # back to this same page. Without an anchor the browser scrolls to the
+    # top on each redirect, which feels like the page "jumping" whenever you
+    # make several changes in a row - the anchor keeps you at the card you
+    # were just working in.
+    url = url_for("tournaments.show_tournament", tournament_id=tournament.id)
+    if anchor:
+        url = f"{url}#{anchor}"
+    return redirect(url)
+
+
 def _team_name_taken(tournament, team_name, exclude_entry_id=None):
     query = TournamentEntry.query.filter(
         TournamentEntry.tournament_id == tournament.id,
@@ -159,31 +171,31 @@ def add_entry(tournament_id):
         partner_id = request.form.get("partner_id", type=int)
         if not partner_id:
             flash("Pro čtyřhru je potřeba vybrat oba hráče týmu.", "error")
-            return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+            return _redirect_to_draft(tournament, "entries-card")
         if partner_id == player_id:
             flash("Hráč a jeho parťák musí být dva různí lidé.", "error")
-            return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+            return _redirect_to_draft(tournament, "entries-card")
         partner = Player.query.get_or_404(partner_id)
 
         if partner.id in entered_player_ids:
             flash(f"{partner.name} je v turnaji už zapsán/a.", "error")
-            return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+            return _redirect_to_draft(tournament, "entries-card")
 
         team_name = request.form.get("team_name", "").strip() or None
         if team_name and _team_name_taken(tournament, team_name):
             flash(f"Název týmu „{team_name}“ už je v turnaji použitý.", "error")
-            return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+            return _redirect_to_draft(tournament, "entries-card")
 
     if player.id in entered_player_ids:
         flash(f"{player.name} je v turnaji už zapsán/a.", "error")
-        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+        return _redirect_to_draft(tournament, "entries-card")
 
     group_id = request.form.get("group_id", type=int)
     if group_id is not None:
         group = Group.query.filter_by(id=group_id, tournament_id=tournament.id).first()
         if group is None:
             flash("Neplatná skupina.", "error")
-            return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+            return _redirect_to_draft(tournament, "entries-card")
 
     next_seed = len(tournament.entries) + 1
     entry = TournamentEntry(
@@ -197,7 +209,7 @@ def add_entry(tournament_id):
     db.session.add(entry)
     db.session.commit()
     flash(f"{entry.display_name} byl(a) přidán(a) do turnaje (nasazení {next_seed}).", "success")
-    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+    return _redirect_to_draft(tournament, "entries-card")
 
 
 @tournaments_bp.route("/<int:tournament_id>/entries/<int:entry_id>/group", methods=["POST"])
@@ -214,13 +226,13 @@ def set_entry_group(tournament_id, entry_id):
         group = Group.query.filter_by(id=group_id, tournament_id=tournament.id).first()
         if group is None:
             flash("Neplatná skupina.", "error")
-            return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+            return _redirect_to_draft(tournament, "entries-card")
         entry.group_id = group.id
     else:
         entry.group_id = None
 
     db.session.commit()
-    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+    return _redirect_to_draft(tournament, "entries-card")
 
 
 @tournaments_bp.route("/<int:tournament_id>/entries/<int:entry_id>/team-name", methods=["POST"])
@@ -238,12 +250,12 @@ def set_entry_team_name(tournament_id, entry_id):
 
     if team_name and _team_name_taken(tournament, team_name, exclude_entry_id=entry.id):
         flash(f"Název týmu „{team_name}“ už je v turnaji použitý.", "error")
-        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+        return _redirect_to_draft(tournament, "entries-card")
 
     entry.team_name = team_name
     db.session.commit()
     flash("Název týmu byl uložen.", "success")
-    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+    return _redirect_to_draft(tournament, "entries-card")
 
 
 @tournaments_bp.route("/<int:tournament_id>/entries/<int:entry_id>/delete", methods=["POST"])
@@ -264,7 +276,7 @@ def delete_entry(tournament_id, entry_id):
         remaining_entry.seed = index
 
     db.session.commit()
-    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+    return _redirect_to_draft(tournament, "entries-card")
 
 
 @tournaments_bp.route("/<int:tournament_id>/groups", methods=["POST"])
@@ -278,16 +290,16 @@ def add_group(tournament_id):
     name = request.form.get("name", "").strip()
     if not name:
         flash("Název skupiny je povinný.", "error")
-        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+        return _redirect_to_draft(tournament, "groups-card")
 
     if Group.query.filter_by(tournament_id=tournament.id, name=name).first():
         flash(f"Skupina „{name}“ už v turnaji existuje.", "error")
-        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+        return _redirect_to_draft(tournament, "groups-card")
 
     db.session.add(Group(tournament_id=tournament.id, name=name))
     db.session.commit()
     flash(f"Skupina „{name}“ byla přidána.", "success")
-    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+    return _redirect_to_draft(tournament, "groups-card")
 
 
 @tournaments_bp.route("/<int:tournament_id>/groups/<int:group_id>/delete", methods=["POST"])
@@ -302,7 +314,7 @@ def delete_group(tournament_id, group_id):
     db.session.delete(group)
     db.session.commit()
     flash(f"Skupina „{group.name}“ byla smazána.", "success")
-    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+    return _redirect_to_draft(tournament, "groups-card")
 
 
 @tournaments_bp.route("/<int:tournament_id>/courts", methods=["POST"])
@@ -316,16 +328,16 @@ def add_court(tournament_id):
     name = request.form.get("name", "").strip()
     if not name:
         flash("Název kurtu je povinný.", "error")
-        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+        return _redirect_to_draft(tournament, "courts-card")
 
     if Court.query.filter_by(tournament_id=tournament.id, name=name).first():
         flash(f"Kurt „{name}“ už v turnaji existuje.", "error")
-        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+        return _redirect_to_draft(tournament, "courts-card")
 
     db.session.add(Court(tournament_id=tournament.id, name=name))
     db.session.commit()
     flash(f"Kurt „{name}“ byl přidán.", "success")
-    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+    return _redirect_to_draft(tournament, "courts-card")
 
 
 @tournaments_bp.route("/<int:tournament_id>/courts/<int:court_id>/delete", methods=["POST"])
@@ -340,7 +352,7 @@ def delete_court(tournament_id, court_id):
     db.session.delete(court)
     db.session.commit()
     flash(f"Kurt „{court.name}“ byl smazán.", "success")
-    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+    return _redirect_to_draft(tournament, "courts-card")
 
 
 @tournaments_bp.route("/<int:tournament_id>/groups/schedule", methods=["POST"])

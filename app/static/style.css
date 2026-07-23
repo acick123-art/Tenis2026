@@ -84,6 +84,7 @@ h1 { margin-top: 0; }
   border-radius: 8px;
   padding: 1rem 1.25rem;
   margin-bottom: 1rem;
+  scroll-margin-top: 1rem;
 }
 
 table { width: 100%; border-collapse: collapse; }
