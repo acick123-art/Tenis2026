@@ -37,36 +37,38 @@
             {% set crosstable = crosstables_by_group.get(group.id) %}
             {% if crosstable and crosstable.entries %}
               <h3>{{ group.name }}</h3>
-              <table class="crosstable">
-                <thead>
-                  <tr>
-                    <th></th>
-                    {% for entry in crosstable.entries %}<th>{{ entry.display_name }}</th>{% endfor %}
-                    <th>Skóre</th>
-                    <th>Body</th>
-                    <th>Pořadí</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for line in crosstable.grid %}
+              <div class="crosstable-wrap">
+                <table class="crosstable">
+                  <thead>
                     <tr>
-                      <th>{{ line.row.entry.display_name }}</th>
-                      {% for cell in line.cells %}
-                        {% if cell.self %}
-                          <td class="crosstable-self">×</td>
-                        {% elif cell.score %}
-                          <td {% if cell.in_progress %}class="score-inprogress"{% endif %}>{{ cell.score }}</td>
-                        {% else %}
-                          <td>—</td>
-                        {% endif %}
-                      {% endfor %}
-                      <td>{{ line.row.points_won }}:{{ line.row.points_lost }}</td>
-                      <td>{{ line.row.wins }}</td>
-                      <td>{{ line.row.rank }}</td>
+                      <th></th>
+                      {% for entry in crosstable.entries %}<th>{{ entry.short_label }}</th>{% endfor %}
+                      <th>Skóre</th>
+                      <th>Body</th>
+                      <th>Pořadí</th>
                     </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {% for line in crosstable.grid %}
+                      <tr>
+                        <th>{{ line.row.entry.short_label }}</th>
+                        {% for cell in line.cells %}
+                          {% if cell.self %}
+                            <td class="crosstable-self">×</td>
+                          {% elif cell.score %}
+                            <td {% if cell.in_progress %}class="score-inprogress"{% endif %}>{{ cell.score }}</td>
+                          {% else %}
+                            <td>—</td>
+                          {% endif %}
+                        {% endfor %}
+                        <td>{{ line.row.points_won }}:{{ line.row.points_lost }}</td>
+                        <td>{{ line.row.wins }}</td>
+                        <td>{{ line.row.rank }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
             {% endif %}
           {% endfor %}
         </div>

@@ -155,6 +155,7 @@ def test_doubles_entry_can_have_custom_team_name(admin_client, app):
     assert entry.team_name == "Smečaři"
     assert entry.display_name == "Smečaři (A1 / A2)"
     assert entry.players_label == "A1 / A2"
+    assert entry.short_label == "Smečaři"  # team name alone, without the players in parens
 
 
 def test_doubles_rejects_duplicate_team_name(admin_client, app):

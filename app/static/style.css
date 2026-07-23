@@ -228,8 +228,31 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
 .monitor-view h2 { font-size: 1.5rem; }
 .monitor-view table { font-size: 1.1rem; }
 
-.crosstable th, .crosstable td { text-align: center; }
-.crosstable th:first-child, .crosstable td:first-child { text-align: left; }
+.crosstable-wrap { overflow-x: auto; }
+
+.monitor-view .crosstable {
+  font-size: 0.7em;
+  width: auto;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.crosstable th, .crosstable td {
+  text-align: center;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+}
+
+.crosstable thead th { color: var(--muted); font-weight: 600; text-transform: uppercase; }
+
+.crosstable th:first-child, .crosstable td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--card);
+  text-align: left;
+  font-weight: 600;
+}
+
 .crosstable-self { color: var(--muted); }
 .score-inprogress { color: var(--error); font-weight: 700; }
 

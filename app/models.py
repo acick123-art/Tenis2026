@@ -233,6 +233,14 @@ class TournamentEntry(db.Model):
             return f"{self.team_name} ({self.players_label})"
         return self.players_label
 
+    @property
+    def short_label(self):
+        """Team name if one was set, else the player names - without
+        combining both like `display_name` does. Used where space is
+        tight (e.g. the crosstable grid) and showing both would clutter.
+        """
+        return self.team_name or self.players_label
+
 
 class Match(db.Model):
     __tablename__ = "matches"
