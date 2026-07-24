@@ -408,15 +408,28 @@ body.monitor-page .bracket-round h3 {
  * scrolling on an iPhone-width viewport.
  */
 @media (max-width: 600px) {
-  .container { padding: 1rem; }
+  .container { padding: 0.85rem; }
 
-  .score-board { grid-template-columns: 1fr; }
-  .score-live { font-size: 2.6rem; }
+  .score-board { grid-template-columns: 1fr; gap: 0.6rem; }
+  .score-side { padding: 0.75rem; }
+  .score-live { font-size: 2.4rem; margin: 0.2rem 0; }
+  .score-sets { min-height: 1rem; }
 
-  .btn-start-big { font-size: 1.3rem; padding: 1.25rem 1.5rem; }
+  .btn-start-big { font-size: 1.2rem; padding: 1.1rem 1.25rem; }
+  .btn-score { padding: 0.75rem 1rem; font-size: 1.1rem; }
 
-  .referee-tabs { gap: 0.5rem; }
-  .referee-tab-btn { flex: 1 1 calc(50% - 0.5rem); }
+  .card { padding: 0.75rem 0.9rem; margin-bottom: 0.75rem; }
+
+  /*
+   * .referee-tab-btn has flex-grow: 1 so it can share a row evenly with a
+   * sibling - but with an odd number of courts, the last button ends up
+   * alone on its row with nothing to share the grow with, and stretches
+   * across the *entire* row instead of staying the same width as the rest.
+   * A fixed 2-column grid sidesteps that: a leftover button just leaves an
+   * empty cell instead of ballooning.
+   */
+  .referee-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+  .referee-tab-btn { width: 100%; padding: 0.75rem 0.5rem; font-size: 0.95rem; }
 
   /* The header nav doesn't fit next to the brand at phone widths - without
      this it silently overflows the green header box (no wrap, no
