@@ -268,6 +268,8 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
 .result-line, .next-up-line { font-size: 1.1rem; margin: 0 0 0.35rem; }
 .result-winner { margin: 0; color: var(--accent); }
 
+.finish-hint { color: var(--muted); font-size: 0.85rem; margin: 0.5rem 0 0; }
+
 .monitor-view h1 { font-size: 2.2rem; }
 .monitor-view h2 { font-size: 1.5rem; }
 .monitor-view table { font-size: 1.1rem; }

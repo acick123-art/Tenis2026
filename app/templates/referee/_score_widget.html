@@ -49,6 +49,7 @@
               id="undo-point-{{ match.id }}">Vrátit poslední bod</button>
       <span id="finished-banner-{{ match.id }}" class="status-badge status-completed" hidden>Zápas dokončen</span>
     </p>
+    <p id="finished-refresh-hint-{{ match.id }}" class="finish-hint" hidden>Dashboard se za chvíli sám obnoví na další zápas…</p>
   </div>
 
   <script type="application/json" id="summary-{{ match.id }}">{{ summaries[match.id] | tojson }}</script>

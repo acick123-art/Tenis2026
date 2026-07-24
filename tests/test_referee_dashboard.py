@@ -119,6 +119,37 @@ def test_dashboard_shows_finished_court_as_no_active_match(admin_client, app):
     assert "Žádný aktivní zápas".encode() in resp.data
 
 
+def test_dashboard_renders_finished_refresh_hint_hook_for_current_match(admin_client, app):
+    tournament = create_tournament(admin_client)
+    for name in ["A", "B"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    admin_client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Kurt A"})
+    admin_client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Skupina A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for name in ["A", "B"]:
+        admin_client.post(
+            f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id, "group_id": group.id}
+        )
+    assign_referee(tournament.id, username="refF")
+    admin_client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    match = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP).first()
+
+    client = admin_client
+    client.post("/logout")
+    login(client, "refF", "refpass")
+
+    resp = client.get("/referee/")
+    assert resp.status_code == 200
+    # The JS auto-reload (which lets the referee move on to the next match
+    # once this one finishes, without needing to know to refresh manually)
+    # hooks into this element - it must exist in the DOM for every current
+    # match, hidden until the match actually finishes.
+    assert f'id="finished-refresh-hint-{match.id}" class="finish-hint" hidden'.encode() in resp.data
+
+
 def test_dashboard_shows_result_and_next_up_after_finishing_a_match(admin_client, app):
     tournament = create_tournament(admin_client)
     for name in ["A", "B", "C"]:
