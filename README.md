@@ -90,9 +90,42 @@ Po aktivaci se na začátku řádku objeví `(venv)`. Prostředí příště zno
 aktivuješ stejným příkazem (`venv\Scripts\Activate.ps1` resp.
 `source venv/bin/activate`) – není potřeba ho znovu vytvářet.
 
-Aplikace poběží na `http://127.0.0.1:5000`. Data se ukládají do SQLite
-databáze v adresáři `instance/`. `run.py` spouští appku přes
-`socketio.run()`, což je potřeba pro fungování živého skórování.
+Aplikace poběží na `http://127.0.0.1:5000` a zároveň naslouchá na všech
+síťových rozhraních (`0.0.0.0`), takže je dostupná i z jiných zařízení ve
+stejné síti (telefon/tablet rozhodčího) – ne jen z počítače, na kterém
+běží. Data se ukládají do SQLite databáze v adresáři `instance/`. `run.py`
+spouští appku přes `socketio.run()`, což je potřeba pro fungování živého
+skórování.
+
+### Připojení z jiného zařízení (telefon/tablet rozhodčího) po síti
+
+1. Zjisti lokální IP adresu počítače, na kterém appka běží:
+   `ipconfig` (Windows, hledej „IPv4 Address“ u aktivní sítě) nebo
+   `ip addr` / `ifconfig` (Linux/macOS). Bude to něco jako `192.168.1.42`.
+2. Na druhém zařízení (musí být na stejné Wi-Fi/síti) otevři
+   `http://192.168.1.42:5000` (s tou svojí IP adresou).
+3. Pokud se nic nenačte a jsi na Windows, skoro jistě to blokuje Windows
+   Defender Firewall – appka poslouchá správně, ale příchozí spojení se k
+   ní vůbec nedostane. Řešení:
+   - Při úplně prvním spuštění `run.py` (i z PyCharmu) by se mělo objevit
+     okno „Windows Defender Firewall has blocked some features“ – zaškrtni
+     **Private networks** (ne Public) a potvrď.
+   - Pokud se okno neobjevilo nebo jsi ho omylem zavřel, přidej pravidlo
+     ručně – spusť PowerShell **jako administrátor** a zadej:
+     ```powershell
+     New-NetFirewallRule -DisplayName "Tenis2026 (port 5000)" -Direction Inbound -Protocol TCP -LocalPort 5000 -Action Allow -Profile Private
+     ```
+   - Firewall často blokuje podle konkrétního programu (`python.exe` resp.
+     interpretu z `venv`), ne jen podle portu – pokud pravidlo na port
+     nepomůže, zkontroluj v „Windows Defender Firewall with Advanced
+     Security“ → Inbound Rules, jestli tam `python.exe`/PyCharm nemá
+     vytvořené pravidlo s **Block**, a přepni ho na Allow (nebo pravidlo
+     smaž, ať se při příštím spuštění zeptá znovu).
+   - Firewall na routeru/AP obvykle nevadí, pokud jsou obě zařízení ve
+     stejné podsíti (běžná domácí/hotelová Wi-Fi); týká se to jen
+     Windows Firewall na počítači, kde appka běží.
+4. Port (5000) i host (0.0.0.0) jde přepsat proměnnými prostředí `PORT` a
+   `HOST`, kdyby byl port 5000 na tom počítači obsazený něčím jiným.
 
 ### Databázové migrace
 
