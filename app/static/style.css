@@ -254,10 +254,9 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
   margin-top: 0.35rem;
 }
 
-.result-card { border-left: 4px solid var(--accent); }
 .next-up-card { border-left: 4px solid var(--muted); }
 
-.result-label, .next-up-label {
+.next-up-label {
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 600;
@@ -265,8 +264,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
   margin: 0 0 0.35rem;
 }
 
-.result-line, .next-up-line { font-size: 1.1rem; margin: 0 0 0.35rem; }
-.result-winner { margin: 0; color: var(--accent); }
+.next-up-line { font-size: 1.1rem; margin: 0 0 0.35rem; }
 
 .finish-hint { color: var(--muted); font-size: 0.85rem; margin: 0.5rem 0 0; }
 
@@ -440,6 +438,16 @@ body.monitor-page .bracket-round h3 {
     margin-left: 0;
     margin-right: 0.9rem;
   }
+
+  /*
+   * A referee working the dashboard courtside doesn't need the general
+   * site nav (Turnaje/Hráči/Žebříček/Účty) - dropping it collapses the
+   * header back to a single, short row instead of the two it takes
+   * everywhere else on a phone-width screen.
+   */
+  body.referee-dashboard-page .site-header { padding: 0.4rem 0.75rem; row-gap: 0; }
+  body.referee-dashboard-page .site-header .brand { font-size: 1rem; }
+  body.referee-dashboard-page .site-header nav .nav-primary { display: none; }
 }
 
 @media (min-width: 601px) and (max-width: 1024px) {

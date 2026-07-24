@@ -20,13 +20,14 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   přistane rovnou na `/referee/`: velká, snadno klepatelná záložka pro
   každý kurt (napříč všemi přiřazenými turnaji ve skupinové fázi) plus
   zápasy v pavouku, které čekají na výsledek. Dokud zápas nezačal, kurt
-  ukazuje jen velké tlačítko „Zahájit zápas“ se jmény hráčů – žádné
-  skóre navíc. Jakmile skončí, karta rovnou ukáže, jak dopadl (výsledek
-  po setech, kdo vyhrál) a kdo je další na řadě na tom samém kurtu, ať
-  se rozhodčí nemusí nikam přepínat. U právě probíhajícího zápasu je
-  živé skóre a ovládání (+1 bod, vrátit poslední bod) – stejná logika
-  jako na samostatné skórovací stránce, jen vestavěná do dashboardu.
-  Rozvržení je uzpůsobené i na tablet a mobil (iPhone/Android).
+  ukazuje jen velké tlačítko „Zahájit zápas“ se jmény hráčů (a kdo je
+  další na řadě na tom samém kurtu) – žádné skóre navíc, žádný výsledek
+  předchozího zápasu, to už rozhodčí řešit nemusí. U právě probíhajícího
+  zápasu je živé skóre a ovládání (+1 bod, vrátit poslední bod) – stejná
+  logika jako na samostatné skórovací stránce, jen vestavěná do
+  dashboardu. Jakmile zápas skončí, dashboard se sám za pár vteřin
+  obnoví na další zápas na tom kurtu. Rozložení (i horní lišta) je
+  zjednodušené a uzpůsobené na dotyk pro tablet a mobil (iPhone/Android).
 - **Hráči a turnaje** – evidence hráčů, turnaje ve formátu dvouhra nebo
   čtyřhra (u čtyřhry se dva hráči zapisují jako tým; stejný hráč nejde
   vybrat na obě pozice a týmu lze zadat vlastní jednoznačný název).

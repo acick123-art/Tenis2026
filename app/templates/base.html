@@ -6,19 +6,19 @@
   <title>{% block title %}Tenis2026{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <header class="site-header">
     <a class="brand" href="{{ url_for('tournaments.list_tournaments') }}">🎾 Tenis2026</a>
     <nav>
-      <a href="{{ url_for('tournaments.list_tournaments') }}">Turnaje</a>
-      <a href="{{ url_for('players.list_players') }}">Hráči</a>
-      <a href="{{ url_for('rankings.show_rankings') }}">Žebříček</a>
+      <a class="nav-primary" href="{{ url_for('tournaments.list_tournaments') }}">Turnaje</a>
+      <a class="nav-primary" href="{{ url_for('players.list_players') }}">Hráči</a>
+      <a class="nav-primary" href="{{ url_for('rankings.show_rankings') }}">Žebříček</a>
       {% if current_user.is_authenticated %}
         {% if current_user.is_referee %}
           <a href="{{ url_for('referee.dashboard') }}">Dashboard</a>
         {% endif %}
         {% if current_user.is_admin %}
-          <a href="{{ url_for('users.list_users') }}">Účty</a>
+          <a class="nav-primary" href="{{ url_for('users.list_users') }}">Účty</a>
         {% endif %}
         <span class="nav-user">{{ current_user.full_name }} ({{ current_user.role_label }})</span>
         <form class="inline" method="post" action="{{ url_for('auth.logout') }}">

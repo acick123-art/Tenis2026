@@ -150,7 +150,7 @@ def test_dashboard_renders_finished_refresh_hint_hook_for_current_match(admin_cl
     assert f'id="finished-refresh-hint-{match.id}" class="finish-hint" hidden'.encode() in resp.data
 
 
-def test_dashboard_shows_result_and_next_up_after_finishing_a_match(admin_client, app):
+def test_dashboard_shows_next_up_before_current_match_starts(admin_client, app):
     tournament = create_tournament(admin_client)
     for name in ["A", "B", "C"]:
         create_player(admin_client, name)
@@ -166,21 +166,15 @@ def test_dashboard_shows_result_and_next_up_after_finishing_a_match(admin_client
     assign_referee(tournament.id, username="refD")
     admin_client.post(f"/tournaments/{tournament.id}/groups/schedule")
 
-    # Round-robin of 3 entries on a single court queues all 3 matches on it;
-    # finish the first one in play order so a "current" and a "next" both
-    # still exist behind it.
+    # Round-robin of 3 entries on a single court queues all 3 matches on it,
+    # so there's both a "current" (not started) and a "next" behind it.
     matches = (
         Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP)
         .order_by(Match.order_in_court)
         .all()
     )
     assert len(matches) == 3
-    first_match = matches[0]
-    db.session.add(
-        MatchSet(match_id=first_match.id, set_number=1, entry1_points=6, entry2_points=2, winner_entry_id=first_match.entry1_id)
-    )
-    first_match.winner_entry_id = first_match.entry1_id
-    db.session.commit()
+    current_match = matches[0]
 
     client = admin_client
     client.post("/logout")
@@ -188,10 +182,46 @@ def test_dashboard_shows_result_and_next_up_after_finishing_a_match(admin_client
 
     resp = client.get("/referee/")
     assert resp.status_code == 200
-    assert "Poslední výsledek".encode() in resp.data
-    assert b"6:2" in resp.data
+    # A referee doesn't need to see how the previous match on the court
+    # ended - only who's up next, and only while they haven't started yet.
+    assert "Poslední výsledek".encode() not in resp.data
     assert "Připravte se, jste další na řadě".encode() in resp.data
-    assert b'data-action="start"' in resp.data
+    assert f'id="next-up-{current_match.id}"'.encode() in resp.data
+    assert f'id="next-up-{current_match.id}" hidden'.encode() not in resp.data
+
+
+def test_dashboard_hides_next_up_once_current_match_is_started(admin_client, app):
+    tournament = create_tournament(admin_client)
+    for name in ["A", "B", "C"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    admin_client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Kurt A"})
+    admin_client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Skupina A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for name in ["A", "B", "C"]:
+        admin_client.post(
+            f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id, "group_id": group.id}
+        )
+    assign_referee(tournament.id, username="refG")
+    admin_client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    matches = (
+        Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP)
+        .order_by(Match.order_in_court)
+        .all()
+    )
+    current_match = matches[0]
+    current_match.started = True
+    db.session.commit()
+
+    client = admin_client
+    client.post("/logout")
+    login(client, "refG", "refpass")
+
+    resp = client.get("/referee/")
+    assert resp.status_code == 200
+    assert f'id="next-up-{current_match.id}" hidden'.encode() in resp.data
 
 
 def test_dashboard_hides_score_board_before_match_is_started(admin_client, app):

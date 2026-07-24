@@ -29,9 +29,8 @@ def _active_tournaments_for(user):
 
 def _court_state(court):
     """Where a court's queue of group matches currently stands: the match
-    to score right now (if any), the one right after it so the referee
-    knows who to call up next, and the most recently finished one so they
-    can see how it ended.
+    to score right now (if any), and the one right after it so the referee
+    knows who to call up next.
     """
     matches = (
         Match.query.filter_by(court_id=court.id, phase=Match.PHASE_GROUP)
@@ -40,16 +39,14 @@ def _court_state(court):
     )
     current = None
     next_match = None
-    last_finished = None
     for match in matches:
         if match.is_finished:
-            if current is None:
-                last_finished = match
-        elif current is None:
+            continue
+        if current is None:
             current = match
         elif next_match is None:
             next_match = match
-    return {"current": current, "next": next_match, "last_finished": last_finished}
+    return {"current": current, "next": next_match}
 
 
 @referee_bp.route("/")
@@ -69,17 +66,13 @@ def dashboard():
                 court_entries.append({"tournament": tournament, "court": court, **state})
                 if state["current"] is not None:
                     summaries[state["current"].id] = get_score_summary(state["current"])
-                if state["last_finished"] is not None:
-                    summaries[state["last_finished"].id] = get_score_summary(state["last_finished"])
         else:
             matches = Match.query.filter_by(
                 tournament_id=tournament.id, phase=Match.PHASE_BRACKET, winner_entry_id=None
             ).all()
             for match in matches:
                 if match.is_ready:
-                    bracket_entries.append(
-                        {"tournament": tournament, "current": match, "next": None, "last_finished": None}
-                    )
+                    bracket_entries.append({"tournament": tournament, "current": match, "next": None})
                     summaries[match.id] = get_score_summary(match)
 
     return render_template(

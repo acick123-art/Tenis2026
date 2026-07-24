@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Rozhodčí dashboard — Tenis2026{% endblock %}
+{% block body_class %}referee-dashboard-page{% endblock %}
 {% block content %}
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <h1>Rozhodčí dashboard</h1>
@@ -72,10 +73,14 @@
       function renderSummary(matchId, summary) {
         // Before the match starts there's nothing to score yet, so the whole
         // point-scoring board stays hidden behind a single big "start" CTA.
+        // Who's up next is only useful during that same waiting period - once
+        // the match is under way, the referee already knows who's on court.
         const notStartedEl = document.getElementById(`not-started-${matchId}`);
         const liveWrapEl = document.getElementById(`live-wrap-${matchId}`);
+        const nextUpEl = document.getElementById(`next-up-${matchId}`);
         if (notStartedEl) notStartedEl.hidden = summary.started;
         if (liveWrapEl) liveWrapEl.hidden = !summary.started;
+        if (nextUpEl) nextUpEl.hidden = summary.started;
 
         document.getElementById(`live-entry1-${matchId}`).textContent = summary.current_entry1_points;
         document.getElementById(`live-entry2-${matchId}`).textContent = summary.current_entry2_points;

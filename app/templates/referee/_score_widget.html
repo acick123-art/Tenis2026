@@ -1,18 +1,5 @@
 {% set match = entry.current %}
 
-{% if entry.last_finished %}
-  {% set result = summaries[entry.last_finished.id] %}
-  <div class="card result-card">
-    <p class="result-label">Poslední výsledek</p>
-    <p class="result-line">
-      <strong>{{ entry.last_finished.entry1.display_name }}</strong>
-      {% for s in result.sets %}{{ s.entry1_points }}:{{ s.entry2_points }}{% if not loop.last %}, {% endif %}{% endfor %}
-      <strong>{{ entry.last_finished.entry2.display_name }}</strong>
-    </p>
-    <p class="result-winner">Vyhrál/a: <strong>{{ entry.last_finished.winner.display_name }}</strong></p>
-  </div>
-{% endif %}
-
 {% if match %}
   <div class="score-not-started" id="not-started-{{ match.id }}" {% if match.started %}hidden{% endif %}>
     <button class="btn btn-start-big" type="button" data-action="start"
@@ -22,6 +9,15 @@
       <span class="btn-start-sub">{{ match.entry1.display_name }} vs. {{ match.entry2.display_name }}</span>
     </button>
   </div>
+
+  {% if entry.next %}
+    <div class="card next-up-card" id="next-up-{{ match.id }}" {% if match.started %}hidden{% endif %}>
+      <p class="next-up-label">Připravte se, jste další na řadě</p>
+      <p class="next-up-line">
+        <strong>{{ entry.next.entry1.display_name }}</strong> vs. <strong>{{ entry.next.entry2.display_name }}</strong>
+      </p>
+    </div>
+  {% endif %}
 
   <div class="score-live-wrap" id="live-wrap-{{ match.id }}" {% if not match.started %}hidden{% endif %}>
     <div class="score-board">
@@ -55,13 +51,4 @@
   <script type="application/json" id="summary-{{ match.id }}">{{ summaries[match.id] | tojson }}</script>
 {% else %}
   <p>Žádný aktivní zápas ke skórování.</p>
-{% endif %}
-
-{% if entry.next %}
-  <div class="card next-up-card">
-    <p class="next-up-label">Připravte se, jste další na řadě</p>
-    <p class="next-up-line">
-      <strong>{{ entry.next.entry1.display_name }}</strong> vs. <strong>{{ entry.next.entry2.display_name }}</strong>
-    </p>
-  </div>
 {% endif %}
