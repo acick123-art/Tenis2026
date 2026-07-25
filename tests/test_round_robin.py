@@ -82,16 +82,79 @@ def test_build_group_schedule_creates_matches_and_no_court_conflicts(app):
     assert tournament.status == Tournament.STATUS_GROUP_STAGE
     assert all(m.phase == Match.PHASE_GROUP for m in matches)
 
-    # No entry should be double-booked within the same court "wave" position:
-    # matches sharing the same order_in_court value must not share any entry.
-    by_order = {}
+    # No entry should ever be double-booked within the same round of its own
+    # group (real double-booking across courts at runtime is separately
+    # guarded by scoring_engine.entry_has_active_match - a court queue
+    # position isn't a synchronized clock shared with other courts, so it's
+    # not itself a meaningful thing to assert two different courts never
+    # collide on).
+    by_group_round = {}
     for m in matches:
-        by_order.setdefault(m.order_in_court, []).append(m)
-    for order, group_matches in by_order.items():
-        entries_seen = []
-        for m in group_matches:
-            entries_seen.extend([m.entry1_id, m.entry2_id])
-        assert len(entries_seen) == len(set(entries_seen)), f"conflict at order_in_court={order}"
+        by_group_round.setdefault((m.group_id, m.round), []).append(m)
+    for (group_id, round_), round_matches in by_group_round.items():
+        entries_seen = [e for m in round_matches for e in (m.entry1_id, m.entry2_id)]
+        assert len(entries_seen) == len(set(entries_seen)), f"conflict in group {group_id} round {round_}"
+
+    # No two matches should land on the exact same (court, position) slot.
+    seen_slots = [(m.court_id, m.order_in_court) for m in matches]
+    assert len(seen_slots) == len(set(seen_slots))
+
+
+def test_build_group_schedule_interleaves_groups_instead_of_blocks(app):
+    # Two equally-sized groups sharing 3 courts is exactly the situation
+    # that used to produce long same-group streaks on a court (see
+    # docstring history) - the per-wave match count (6) isn't a clean
+    # multiple of the court count (3), which used to make the naive
+    # cyclic court assignment drift and pile up one group's matches before
+    # the other's ever got a look-in on some courts.
+    tournament = make_group_tournament(app, num_entries_per_group=[6, 6], num_courts=3)
+    matches = build_group_schedule(tournament)
+    db.session.commit()
+
+    for court in tournament.courts:
+        court_matches = sorted(
+            (m for m in matches if m.court_id == court.id), key=lambda m: m.order_in_court
+        )
+        groups_in_order = [m.group_id for m in court_matches]
+        # No court should ever see more than 2 matches from the same group
+        # in a row before the other group gets a turn.
+        streak = 1
+        for prev, cur in zip(groups_in_order, groups_in_order[1:]):
+            streak = streak + 1 if cur == prev else 1
+            assert streak <= 2, f"court {court.name} has a same-group streak of {streak}"
+
+
+def test_build_group_schedule_spreads_entries_across_courts(app):
+    tournament = make_group_tournament(app, num_entries_per_group=[6], num_courts=3)
+    matches = build_group_schedule(tournament)
+    db.session.commit()
+
+    courts_used_by_entry = {}
+    for m in matches:
+        courts_used_by_entry.setdefault(m.entry1_id, set()).add(m.court_id)
+        courts_used_by_entry.setdefault(m.entry2_id, set()).add(m.court_id)
+
+    # Each entry plays 5 matches (round-robin of 6); with 3 courts available
+    # nobody should be stuck on a single court the whole time.
+    for entry_id, courts_used in courts_used_by_entry.items():
+        assert len(courts_used) > 1, f"entry {entry_id} only ever played on one court"
+
+
+def test_build_group_schedule_avoids_immediate_same_court_repeat(app):
+    tournament = make_group_tournament(app, num_entries_per_group=[6, 6], num_courts=3)
+    matches = build_group_schedule(tournament)
+    db.session.commit()
+
+    for court in tournament.courts:
+        court_matches = sorted(
+            (m for m in matches if m.court_id == court.id), key=lambda m: m.order_in_court
+        )
+        for prev, cur in zip(court_matches, court_matches[1:]):
+            prev_entries = {prev.entry1_id, prev.entry2_id}
+            cur_entries = {cur.entry1_id, cur.entry2_id}
+            assert not (prev_entries & cur_entries), (
+                f"entry sent straight back onto {court.name} for the next match with no break"
+            )
 
 
 def test_build_group_schedule_requires_groups(app):

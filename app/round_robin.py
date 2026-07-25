@@ -42,10 +42,64 @@ def generate_round_robin_rounds(entry_ids):
     return rounds
 
 
+def _interleave_by_group(group_round_pairs):
+    """Merge each group's pairs for one round into a single list, taking
+    one match from each group in turn (round-robin over the groups
+    themselves) instead of all of one group's matches before the next's.
+
+    `group_round_pairs` is a list of (group_id, [(entry1_id, entry2_id), ...])
+    for the round in question. Returns a flat list of (group_id, entry1_id,
+    entry2_id) tuples in interleaved order.
+    """
+    queues = [(group_id, list(pairs)) for group_id, pairs in group_round_pairs]
+    merged = []
+    while any(queue for _, queue in queues):
+        for group_id, queue in queues:
+            if queue:
+                entry1_id, entry2_id = queue.pop(0)
+                merged.append((group_id, entry1_id, entry2_id))
+    return merged
+
+
+def _pick_court(courts, entry1_id, entry2_id, order_by_court, last_court_of_entry, court_uses_of_entry):
+    """Choose the best court for a match, preferring (in order):
+
+    1. A court whose most recently queued match doesn't already involve
+       either of these two entries - avoids a team being sent straight
+       back onto the same court for the very next match with no break.
+    2. A court neither entry has played on much before - spreads a team
+       across different courts over the tournament instead of parking it
+       on one.
+    3. Whichever court has the shortest queue so far, to keep court loads
+       even.
+
+    Falls back through the list when the top preference can't be
+    satisfied by any court (e.g. only one court exists at all).
+    """
+    def score(court):
+        just_played_here = (
+            last_court_of_entry.get(entry1_id) == court.id
+            or last_court_of_entry.get(entry2_id) == court.id
+        )
+        familiarity = (
+            court_uses_of_entry.get(entry1_id, {}).get(court.id, 0)
+            + court_uses_of_entry.get(entry2_id, {}).get(court.id, 0)
+        )
+        return (just_played_here, familiarity, order_by_court[court.id])
+
+    return min(courts, key=score)
+
+
 def build_group_schedule(tournament):
     """Generate round-robin Match rows for every group of `tournament` and
-    assign them to courts wave-by-wave so no entry is ever double-booked
-    across courts within the same wave.
+    assign them to courts round by round.
+
+    Beyond just avoiding double-booking an entry within the same round,
+    the court assignment also tries to: mix the groups together rather
+    than playing one group's matches before the other's, spread each
+    entry across different courts instead of parking it on one, and avoid
+    sending a team straight back onto the same court for the next match
+    with no break in between.
 
     Raises ValueError if the tournament isn't set up for a group stage yet
     (no groups, no courts, or an entry not assigned to any group).
@@ -54,7 +108,7 @@ def build_group_schedule(tournament):
     if not groups:
         raise ValueError("Turnaj nemá žádné skupiny.")
 
-    courts = tournament.courts
+    courts = sorted(tournament.courts, key=lambda c: c.name)
     if not courts:
         raise ValueError("Turnaj nemá žádné kurty.")
 
@@ -71,30 +125,34 @@ def build_group_schedule(tournament):
 
     matches = []
     order_by_court = {court.id: 0 for court in courts}
-    court_cycle_index = 0
+    last_court_of_entry = {}
+    court_uses_of_entry = {}
 
     for wave_index in range(max_rounds):
-        wave_matches = []
-        for group in groups:
-            rounds = group_rounds[group.id]
-            if wave_index < len(rounds):
-                for entry1_id, entry2_id in rounds[wave_index]:
-                    wave_matches.append((group.id, wave_index + 1, entry1_id, entry2_id))
+        group_round_pairs = [
+            (group.id, group_rounds[group.id][wave_index] if wave_index < len(group_rounds[group.id]) else [])
+            for group in groups
+        ]
+        wave_matches = _interleave_by_group(group_round_pairs)
 
-        for group_id, round_number, entry1_id, entry2_id in wave_matches:
-            court = courts[court_cycle_index % len(courts)]
-            court_cycle_index += 1
+        for group_id, entry1_id, entry2_id in wave_matches:
+            court = _pick_court(courts, entry1_id, entry2_id, order_by_court, last_court_of_entry, court_uses_of_entry)
             order_by_court[court.id] += 1
             matches.append(Match(
                 tournament_id=tournament.id,
                 phase=Match.PHASE_GROUP,
-                round=round_number,
+                round=wave_index + 1,
                 group_id=group_id,
                 court_id=court.id,
                 order_in_court=order_by_court[court.id],
                 entry1_id=entry1_id,
                 entry2_id=entry2_id,
             ))
+            last_court_of_entry[entry1_id] = court.id
+            last_court_of_entry[entry2_id] = court.id
+            for entry_id in (entry1_id, entry2_id):
+                uses = court_uses_of_entry.setdefault(entry_id, {})
+                uses[court.id] = uses.get(court.id, 0) + 1
 
     db.session.add_all(matches)
     tournament.status = Tournament.STATUS_GROUP_STAGE
