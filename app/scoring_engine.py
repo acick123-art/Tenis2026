@@ -154,6 +154,38 @@ def add_point(match, entry_id):
     return get_score_summary(match)
 
 
+def remove_last_point(match, entry_id):
+    """Take back this entry's own most recent point in the current
+    (unfinished) set - the per-team mirror of add_point, for correcting a
+    mis-tap without touching the other team's score.
+
+    Deliberately scoped to the live set only, same as add_point: undoing a
+    point that already decided a set/match (crossing that boundary, maybe
+    retracting a bracket propagation) stays the job of undo_last_point,
+    which already handles that carefully. If this entry hasn't scored at
+    all in the current set, there's nothing of theirs to take back.
+    """
+    if not match.started:
+        raise ScoringError("Zápas ještě nebyl zahájen.")
+    if match.is_finished:
+        raise ScoringError("Zápas je už dokončen.")
+    if entry_id not in (match.entry1_id, match.entry2_id):
+        raise ScoringError("Neplatný soupeř.")
+
+    set_number = _current_set_number(match)
+    last_point = (
+        Point.query.filter_by(match_id=match.id, set_number=set_number, entry_id=entry_id)
+        .order_by(Point.id.desc())
+        .first()
+    )
+    if last_point is None:
+        raise ScoringError("Tenhle tým nemá v aktuální sadě žádný bod k odebrání.")
+
+    db.session.delete(last_point)
+    db.session.flush()
+    return get_score_summary(match)
+
+
 def undo_last_point(match):
     sets_count = MatchSet.query.filter_by(match_id=match.id).count()
     current_set_number = sets_count + 1

@@ -237,6 +237,9 @@ input[type=text], input[type=email], input[type=date], input[type=password], sel
 }
 .btn-score:disabled { opacity: 0.4; cursor: not-allowed; }
 
+.score-buttons { display: flex; gap: 0.5rem; }
+.btn-score-minus { background: var(--muted); flex: 0 0 auto; width: auto; padding: 1rem 1.1rem; }
+
 .score-not-started { text-align: center; padding: 1.5rem 0; }
 
 .btn-start-big {
@@ -415,6 +418,7 @@ body.monitor-page .bracket-round h3 {
 
   .btn-start-big { font-size: 1.2rem; padding: 1.1rem 1.25rem; }
   .btn-score { padding: 0.75rem 1rem; font-size: 1.1rem; }
+  .btn-score-minus { padding: 0.75rem 0.9rem; }
 
   .card { padding: 0.75rem 0.9rem; margin-bottom: 0.75rem; }
 

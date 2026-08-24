@@ -81,6 +81,41 @@ def test_undo_via_http(app, client):
     assert data["current_entry1_points"] == 1
 
 
+def test_remove_point_via_http(app, client):
+    tournament, e1, e2, match = make_group_match(app, points_to_win=4)
+    user = User(username="ref4", role=User.ROLE_REFEREE, first_name="R", last_name="F")
+    user.set_password("pw")
+    db.session.add(user)
+    db.session.commit()
+    db.session.add(TournamentReferee(tournament_id=tournament.id, user_id=user.id))
+    db.session.commit()
+    client.post("/login", data={"username": "ref4", "password": "pw"})
+
+    client.post(f"/tournaments/{tournament.id}/matches/{match.id}/start")
+    client.post(f"/tournaments/{tournament.id}/matches/{match.id}/point", data={"entry_id": e1.id})
+    client.post(f"/tournaments/{tournament.id}/matches/{match.id}/point", data={"entry_id": e2.id})
+
+    resp = client.post(f"/tournaments/{tournament.id}/matches/{match.id}/point/remove", data={"entry_id": e1.id})
+    data = resp.get_json()
+    assert data["current_entry1_points"] == 0
+    assert data["current_entry2_points"] == 1
+
+
+def test_remove_point_with_nothing_to_take_back_returns_400(app, client):
+    tournament, e1, e2, match = make_group_match(app, points_to_win=4)
+    user = User(username="ref5", role=User.ROLE_REFEREE, first_name="R", last_name="F")
+    user.set_password("pw")
+    db.session.add(user)
+    db.session.commit()
+    db.session.add(TournamentReferee(tournament_id=tournament.id, user_id=user.id))
+    db.session.commit()
+    client.post("/login", data={"username": "ref5", "password": "pw"})
+
+    client.post(f"/tournaments/{tournament.id}/matches/{match.id}/start")
+    resp = client.post(f"/tournaments/{tournament.id}/matches/{match.id}/point/remove", data={"entry_id": e1.id})
+    assert resp.status_code == 400
+
+
 def test_invalid_entry_id_returns_400(app, client):
     tournament, e1, e2, match = make_group_match(app)
     user = User(username="ref3", role=User.ROLE_REFEREE, first_name="R", last_name="F")

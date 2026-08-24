@@ -87,6 +87,8 @@ def test_dashboard_shows_court_with_current_group_match(admin_client, app):
     assert b"Kurt A" in resp.data
     assert b"A" in resp.data and b"B" in resp.data
     assert b'data-action="start"' in resp.data
+    assert b'data-action="point"' in resp.data
+    assert b'data-action="point-minus"' in resp.data
 
 
 def test_dashboard_shows_finished_court_as_no_active_match(admin_client, app):

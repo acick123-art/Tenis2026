@@ -3,7 +3,14 @@ import pytest
 from app.bracket import build_bracket
 from app.extensions import db
 from app.models import Match, Player, PlayerTournamentResult, Tournament, TournamentEntry
-from app.scoring_engine import ScoringError, add_point, entry_has_active_match, start_match, undo_last_point
+from app.scoring_engine import (
+    ScoringError,
+    add_point,
+    entry_has_active_match,
+    remove_last_point,
+    start_match,
+    undo_last_point,
+)
 
 
 def make_singles_entries(tournament, n):
@@ -172,6 +179,70 @@ def test_undo_within_current_set(app):
     db.session.commit()
     assert summary["current_entry1_points"] == 1
     assert summary["current_entry2_points"] == 0
+
+
+def test_remove_last_point_decrements_only_that_entry(app):
+    tournament, entries, match = make_group_match(app)
+    start_match(match)
+    db.session.commit()
+    add_point(match, entries[0].id)
+    add_point(match, entries[1].id)
+    db.session.commit()
+
+    summary = remove_last_point(match, entries[0].id)
+    db.session.commit()
+    assert summary["current_entry1_points"] == 0
+    assert summary["current_entry2_points"] == 1
+
+
+def test_remove_last_point_targets_that_entrys_own_last_point_not_the_overall_last(app):
+    # entry1 scores twice, then entry2 scores once - the overall last point
+    # (highest id) is entry2's, but asking to remove entry1's point should
+    # still take back entry1's own most recent one, leaving entry2's
+    # point untouched - unlike undo_last_point, which would have taken
+    # back entry2's point instead since that's the globally last one.
+    tournament, entries, match = make_group_match(app)
+    start_match(match)
+    db.session.commit()
+    add_point(match, entries[0].id)
+    add_point(match, entries[0].id)
+    add_point(match, entries[1].id)
+    db.session.commit()
+
+    summary = remove_last_point(match, entries[0].id)
+    db.session.commit()
+    assert summary["current_entry1_points"] == 1
+    assert summary["current_entry2_points"] == 1
+
+
+def test_remove_last_point_requires_started_match(app):
+    tournament, entries, match = make_group_match(app)
+    with pytest.raises(ScoringError):
+        remove_last_point(match, entries[0].id)
+
+
+def test_remove_last_point_raises_when_entry_has_nothing_to_take_back(app):
+    tournament, entries, match = make_group_match(app)
+    start_match(match)
+    db.session.commit()
+    add_point(match, entries[0].id)
+    db.session.commit()
+
+    with pytest.raises(ScoringError):
+        remove_last_point(match, entries[1].id)  # entry2 has no points yet this set
+
+
+def test_remove_last_point_blocked_once_match_finished(app):
+    tournament, entries, match = make_group_match(app, points_to_win=6, win_margin=2)
+    start_match(match)
+    db.session.commit()
+    for _ in range(6):
+        add_point(match, entries[0].id)
+    db.session.commit()
+    assert match.is_finished
+
+    with pytest.raises(ScoringError):
+        remove_last_point(match, entries[0].id)
 
 
 def test_undo_reopens_previous_completed_set(app):

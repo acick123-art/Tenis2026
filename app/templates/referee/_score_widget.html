@@ -25,17 +25,27 @@
         <h3>{{ match.entry1.display_name }}</h3>
         <div class="score-sets" id="sets-entry1-{{ match.id }}"></div>
         <div class="score-live" id="live-entry1-{{ match.id }}">–</div>
-        <button class="btn btn-score" type="button" data-action="point"
-                data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
-                data-entry-id="{{ match.entry1_id }}" id="point-entry1-{{ match.id }}" disabled>+1 bod</button>
+        <div class="score-buttons">
+          <button class="btn btn-score btn-score-minus" type="button" data-action="point-minus"
+                  data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+                  data-entry-id="{{ match.entry1_id }}" id="minus-entry1-{{ match.id }}" disabled>−1 bod</button>
+          <button class="btn btn-score" type="button" data-action="point"
+                  data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+                  data-entry-id="{{ match.entry1_id }}" id="point-entry1-{{ match.id }}" disabled>+1 bod</button>
+        </div>
       </div>
       <div class="score-side">
         <h3>{{ match.entry2.display_name }}</h3>
         <div class="score-sets" id="sets-entry2-{{ match.id }}"></div>
         <div class="score-live" id="live-entry2-{{ match.id }}">–</div>
-        <button class="btn btn-score" type="button" data-action="point"
-                data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
-                data-entry-id="{{ match.entry2_id }}" id="point-entry2-{{ match.id }}" disabled>+1 bod</button>
+        <div class="score-buttons">
+          <button class="btn btn-score btn-score-minus" type="button" data-action="point-minus"
+                  data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+                  data-entry-id="{{ match.entry2_id }}" id="minus-entry2-{{ match.id }}" disabled>−1 bod</button>
+          <button class="btn btn-score" type="button" data-action="point"
+                  data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+                  data-entry-id="{{ match.entry2_id }}" id="point-entry2-{{ match.id }}" disabled>+1 bod</button>
+        </div>
       </div>
     </div>
     <div id="score-error-{{ match.id }}" class="flash flash-error" hidden></div>

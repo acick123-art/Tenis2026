@@ -23,9 +23,9 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   ukazuje jen velké tlačítko „Zahájit zápas“ se jmény hráčů (a kdo je
   další na řadě na tom samém kurtu) – žádné skóre navíc, žádný výsledek
   předchozího zápasu, to už rozhodčí řešit nemusí. U právě probíhajícího
-  zápasu je živé skóre a ovládání (+1 bod, vrátit poslední bod) – stejná
-  logika jako na samostatné skórovací stránce, jen vestavěná do
-  dashboardu. Jakmile zápas skončí, dashboard se sám za pár vteřin
+  zápasu je živé skóre a ovládání – +1 bod i −1 bod pro každý tým zvlášť
+  (pro opravu překlepnutí bez zásahu do skóre soupeře) a vrátit poslední
+  bod. Jakmile zápas skončí, dashboard se sám za pár vteřin
   obnoví na další zápas na tom kurtu. Rozložení (i horní lišta) je
   zjednodušené a uzpůsobené na dotyk pro tablet a mobil (iPhone/Android).
 - **Hráči a turnaje** – evidence hráčů, turnaje ve formátu dvouhra nebo
