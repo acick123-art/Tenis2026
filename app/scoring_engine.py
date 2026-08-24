@@ -18,9 +18,9 @@ by this same function.
 
 from datetime import datetime
 
-from app.bracket import advance_winner, finalize_tournament, is_tournament_complete, retract_winner
+from app.bracket import advance_winner, finalize_tournament, get_match, is_tournament_complete, retract_winner
 from app.extensions import db
-from app.models import Match, MatchSet, Point
+from app.models import Match, MatchSet, PlayerTournamentResult, Point, Tournament
 
 
 class ScoringError(ValueError):
@@ -226,3 +226,64 @@ def undo_last_point(match):
         db.session.flush()
 
     return get_score_summary(match)
+
+
+def _clear_match_result(match):
+    MatchSet.query.filter_by(match_id=match.id).delete()
+    Point.query.filter_by(match_id=match.id).delete()
+    match.winner_entry_id = None
+    match.started = False
+    match.score = None
+
+
+def _cascade_reset_bracket_descendants(tournament, match):
+    """Wipe out anything downstream that depended on `match`'s winner,
+    recursively, before `match` itself gets cleared by the caller.
+    """
+    if match.round == tournament.total_rounds:
+        if tournament.status == Tournament.STATUS_COMPLETED:
+            PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).delete()
+            tournament.status = Tournament.STATUS_IN_PROGRESS
+        return
+
+    next_match = get_match(tournament, match.round + 1, match.slot // 2)
+    if next_match is None:
+        return
+
+    if next_match.is_finished:
+        _cascade_reset_bracket_descendants(tournament, next_match)
+        _clear_match_result(next_match)
+    elif next_match.started:
+        _clear_match_result(next_match)
+
+    if match.slot % 2 == 0:
+        next_match.entry1_id = None
+    else:
+        next_match.entry2_id = None
+
+
+def reset_match_result(match):
+    """Wipe a finished match's recorded result entirely - every point and
+    set, the winner, the started flag - so an admin can have it rescored
+    from scratch. For correcting a referee mistake or settling a dispute
+    after the fact, once undoing point-by-point (undo_last_point) isn't
+    practical any more (e.g. the match isn't the most recent one anymore).
+
+    For a bracket match, there's no way to correct it in isolation once
+    its winner has already advanced and played further rounds: whichever
+    entry turns out to be the *real* winner here needs to replay whatever
+    got played under the old, wrong assignment, so this cascades - every
+    match downstream that depended on this one's winner gets its own
+    result wiped too (recursively), and if the final had already been
+    played, tournament ranking points get retracted the same way
+    undo_last_point already does for a single-step undo.
+
+    Raises ScoringError if the match doesn't have a result yet.
+    """
+    if not match.is_finished:
+        raise ScoringError("Zápas ještě nemá zapsaný výsledek k opravě.")
+
+    if match.phase == Match.PHASE_BRACKET:
+        _cascade_reset_bracket_descendants(match.tournament, match)
+
+    _clear_match_result(match)

@@ -65,6 +65,13 @@
             <td>
               {% if not match.is_finished and tournament.can_be_scored_by(current_user) %}
                 <a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat</a>
+              {% elif match.is_finished and current_user.is_admin %}
+                <form class="inline" method="post"
+                      action="{{ url_for('tournaments.reset_match_result_route', tournament_id=tournament.id, match_id=match.id) }}"
+                      onsubmit="return confirm('Zrušit zapsaný výsledek tohoto zápasu? Bude ho pak potřeba znovu odehrát.');">
+                  {{ csrf_field() }}
+                  <button class="btn btn-small btn-danger" type="submit">Opravit výsledek</button>
+                </form>
               {% endif %}
             </td>
           </tr>
@@ -102,6 +109,13 @@
                 <td>
                   {% if not match.is_finished and tournament.can_be_scored_by(current_user) %}
                     <a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat</a>
+                  {% elif match.is_finished and current_user.is_admin %}
+                    <form class="inline" method="post"
+                          action="{{ url_for('tournaments.reset_match_result_route', tournament_id=tournament.id, match_id=match.id) }}"
+                          onsubmit="return confirm('Zrušit zapsaný výsledek tohoto zápasu? Bude ho pak potřeba znovu odehrát.');">
+                      {{ csrf_field() }}
+                      <button class="btn btn-small btn-danger" type="submit">Opravit výsledek</button>
+                    </form>
                   {% endif %}
                 </td>
               </tr>

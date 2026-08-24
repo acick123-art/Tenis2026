@@ -9,11 +9,13 @@ from app.extensions import db
 from app.live_updates import notify_tournament
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, TournamentReferee, User
 from app.round_robin import build_group_schedule, sequential_match_order
+from app.scoring_engine import ScoringError, reset_match_result
 from app.standings import build_crosstable, compute_standings, seed_bracket_from_groups
 
 tournaments_bp = Blueprint("tournaments", __name__, url_prefix="/tournaments")
 
 STAFF_ROLES = (User.ROLE_ADMIN, User.ROLE_EDITOR)
+ADMIN_ROLES = (User.ROLE_ADMIN,)
 
 
 @tournaments_bp.route("/")
@@ -560,6 +562,40 @@ def record_result(tournament_id, match_id):
 
     db.session.commit()
     notify_tournament(tournament.id)
+    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+
+@tournaments_bp.route("/<int:tournament_id>/matches/<int:match_id>/reset-result", methods=["POST"])
+@login_required
+@roles_required(*ADMIN_ROLES)
+def reset_match_result_route(tournament_id, match_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    match = Match.query.filter_by(id=match_id, tournament_id=tournament.id).first_or_404()
+
+    # Group-stage standings/crosstable are computed live from Match/MatchSet
+    # data, so correcting a group match reflects immediately - but only
+    # while still in the group stage. Once a bracket has been generated
+    # from these standings, its seeding is already fixed; correcting an
+    # older group result wouldn't retroactively reshuffle it, which would
+    # be misleading, so that's blocked rather than silently half-applied.
+    if match.phase == Match.PHASE_GROUP and tournament.status != Tournament.STATUS_GROUP_STAGE:
+        flash(
+            "Výsledek téhle skupinové fáze už nejde opravit - z jejích výsledků byl "
+            "mezitím vygenerován pavouk.",
+            "error",
+        )
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+    try:
+        reset_match_result(match)
+        db.session.commit()
+    except ScoringError as exc:
+        db.session.rollback()
+        flash(str(exc), "error")
+        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+    notify_tournament(tournament.id)
+    flash("Výsledek zápasu byl zrušen - zápas je teď možné znovu odehrát.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
 

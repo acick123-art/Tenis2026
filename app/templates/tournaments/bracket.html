@@ -44,6 +44,13 @@
                 <input type="text" name="score" placeholder="skóre, např. 6-4 6-2">
                 <button class="btn btn-small" type="submit">Zapsat ručně</button>
               </form>
+            {% elif match.is_finished and current_user.is_admin %}
+              <form class="match-form" method="post"
+                    action="{{ url_for('tournaments.reset_match_result_route', tournament_id=tournament.id, match_id=match.id) }}"
+                    onsubmit="return confirm('Zrušit zapsaný výsledek tohoto zápasu? Pokud vítěz už postoupil a odehrál další kolo, zruší se i výsledky navazujících zápasů - budou se muset odehrát znovu.');">
+                {{ csrf_field() }}
+                <button class="btn btn-small btn-danger" type="submit">Opravit výsledek</button>
+              </form>
             {% endif %}
           </div>
         {% endfor %}

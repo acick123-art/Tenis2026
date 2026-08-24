@@ -8,6 +8,7 @@ from app.scoring_engine import (
     add_point,
     entry_has_active_match,
     remove_last_point,
+    reset_match_result,
     start_match,
     undo_last_point,
 )
@@ -335,3 +336,122 @@ def test_undo_blocked_when_next_match_already_started(app):
 
     with pytest.raises(ScoringError):
         undo_last_point(round1[0])
+
+
+def test_reset_match_result_requires_a_finished_match(app):
+    tournament, entries, match = make_group_match(app)
+    with pytest.raises(ScoringError):
+        reset_match_result(match)
+
+
+def test_reset_match_result_clears_a_group_match_entirely(app):
+    tournament, entries, match = make_group_match(app, points_to_win=4)
+    start_match(match)
+    db.session.commit()
+    for _ in range(4):
+        add_point(match, entries[0].id)
+    db.session.commit()
+    assert match.is_finished
+
+    reset_match_result(match)
+    db.session.commit()
+
+    assert match.is_finished is False
+    assert match.started is False
+    assert match.winner_entry_id is None
+    assert len(match.sets) == 0
+    assert len(match.points) == 0
+
+
+def test_reset_match_result_clears_bracket_slot_when_next_round_untouched(app):
+    tournament, entries = make_bracket_tournament(app, n=4)
+    round1 = tournament.matches_in_round(1)
+    match = round1[0]
+    start_match(match)
+    db.session.commit()
+    for _ in range(6):
+        add_point(match, match.entry1_id)
+    db.session.commit()
+
+    final = tournament.matches_in_round(2)[0]
+    assert final.entry1_id == match.entry1_id or final.entry2_id == match.entry1_id
+
+    reset_match_result(match)
+    db.session.commit()
+
+    assert match.is_finished is False
+    db.session.refresh(final)
+    assert match.entry1_id not in (final.entry1_id, final.entry2_id)
+
+
+def test_reset_match_result_cascades_through_a_completed_tournament(app):
+    tournament, entries = make_bracket_tournament(app, n=4)
+    round1 = tournament.matches_in_round(1)
+
+    for match in round1:
+        start_match(match)
+        db.session.commit()
+        for _ in range(6):
+            add_point(match, match.entry1_id)
+        db.session.commit()
+
+    final = tournament.matches_in_round(2)[0]
+    other_finalist_entry_id = final.entry2_id if final.entry1_id == round1[0].entry1_id else final.entry1_id
+
+    start_match(final)
+    db.session.commit()
+    for _ in range(6):
+        add_point(final, final.entry1_id)
+    db.session.commit()
+
+    db.session.refresh(tournament)
+    assert tournament.status == Tournament.STATUS_COMPLETED
+    assert PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).count() == 4
+
+    # Correct round1[0] - its winner already played (and possibly won) the
+    # final, so that result can't stand either: it cascades.
+    reset_match_result(round1[0])
+    db.session.commit()
+
+    assert round1[0].is_finished is False
+    db.session.refresh(final)
+    assert final.is_finished is False
+    assert final.started is False
+    assert len(final.sets) == 0
+    # The untouched semifinal's winner is still waiting in the final - only
+    # the corrected branch's slot was cleared, not the whole final.
+    assert other_finalist_entry_id in (final.entry1_id, final.entry2_id)
+    assert round1[0].entry1_id not in (final.entry1_id, final.entry2_id)
+
+    db.session.refresh(tournament)
+    assert tournament.status == Tournament.STATUS_IN_PROGRESS
+    assert PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).count() == 0
+
+
+def test_reset_match_result_only_wipes_started_next_match_not_finished_one(app):
+    # If the next match had only been *started* (live points logged, no
+    # winner yet) when the correction happens, its in-progress score is
+    # meaningless once the entry that's mid-match there gets yanked out -
+    # so it gets cleared too, without needing a "finished" result to cascade.
+    tournament, entries = make_bracket_tournament(app, n=4)
+    round1 = tournament.matches_in_round(1)
+
+    for match in round1:
+        start_match(match)
+        db.session.commit()
+        for _ in range(6):
+            add_point(match, match.entry1_id)
+        db.session.commit()
+
+    final = tournament.matches_in_round(2)[0]
+    start_match(final)
+    add_point(final, final.entry1_id)
+    db.session.commit()
+    assert final.started
+    assert not final.is_finished
+
+    reset_match_result(round1[0])
+    db.session.commit()
+
+    assert final.started is False
+    assert len(final.points) == 0

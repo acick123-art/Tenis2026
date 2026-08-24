@@ -57,6 +57,18 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   přenosem přes WebSockety (Flask-SocketIO) všem, kdo se na zápas dívají,
   a možností vrátit poslední bod (i napříč hranicí setu nebo postupu
   v pavouku).
+- **Oprava výsledku (jen admin)** – u už dohraného zápasu (skupina i
+  pavouk) admin může tlačítkem „Opravit výsledek“ zrušit zapsaný výsledek
+  úplně (pro spor nebo omyl rozhodčího) a zápas se dá znovu odehrát od
+  začátku. U skupiny se tabulka pořadí přepočítá automaticky (počítá se
+  vždy živě), ale jen dokud z té skupinové fáze ještě nebyl vygenerován
+  pavouk – pak už je oprava starého skupinového výsledku zamčená, protože
+  by se tím zpětně neproměnilo složení pavouku. U pavouku platí totéž
+  pro postup dál: pokud vítěz zápasu, co se opravuje, už postoupil
+  a odehrál další kolo, oprava to celé zkaskádovaně vrátí – smaže
+  i výsledky navazujících zápasů (jen v té jedné větvi pavouku, ostatní
+  zápasy zůstanou beze změny) a případně i připsané body do žebříčku,
+  pokud už byl turnaj dokončený.
 - **Žebříček** – po dokončení turnaje se hráčům přičtou body podle umístění;
   u čtyřhry dostávají stejné body oba hráči týmu.
 - **Veřejný monitor** – bez horní lišty, škáluje pro portrátové obrazovky
