@@ -29,6 +29,15 @@ def make_group_tournament_with_finished_match(client, name="ResultFixT"):
     return tournament, match
 
 
+def finish_match_live_via_http(client, tournament_id, match, winner_entry_id, points=6):
+    client.post(f"/tournaments/{tournament_id}/matches/{match.id}/start")
+    for _ in range(points):
+        client.post(
+            f"/tournaments/{tournament_id}/matches/{match.id}/point",
+            data={"entry_id": winner_entry_id},
+        )
+
+
 def make_bracket_tournament_via_http(client, name="ResultFixBracketT", n=4):
     client.post("/tournaments/new", data={"name": name, "event_date": "", "format": "singles"})
     tournament = Tournament.query.filter_by(name=name).first()
@@ -153,10 +162,7 @@ def test_admin_can_reset_a_bracket_match(admin_client, app):
     tournament = make_bracket_tournament_via_http(admin_client)
     match = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET, round=1).first()
 
-    resp = admin_client.post(f"/tournaments/{tournament.id}/matches/{match.id}/result", data={
-        "winner_entry_id": match.entry1_id, "score": "6-0",
-    }, follow_redirects=True)
-    assert resp.status_code == 200
+    finish_match_live_via_http(admin_client, tournament.id, match, match.entry1_id)
     db.session.refresh(match)
     assert match.is_finished
 
@@ -175,15 +181,11 @@ def test_reset_bracket_match_cascades_and_retracts_ranking_via_http(admin_client
     round1_matches = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET, round=1).all()
 
     for match in round1_matches:
-        client.post(f"/tournaments/{tournament.id}/matches/{match.id}/result", data={
-            "winner_entry_id": match.entry1_id, "score": "6-0",
-        })
+        finish_match_live_via_http(client, tournament.id, match, match.entry1_id)
 
     final = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET, round=2).first()
     db.session.refresh(final)
-    client.post(f"/tournaments/{tournament.id}/matches/{final.id}/result", data={
-        "winner_entry_id": final.entry1_id, "score": "6-0",
-    })
+    finish_match_live_via_http(client, tournament.id, final, final.entry1_id)
 
     db.session.refresh(tournament)
     assert tournament.status == Tournament.STATUS_COMPLETED

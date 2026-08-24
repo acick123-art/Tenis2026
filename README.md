@@ -51,7 +51,9 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   a tak dál pod sebou.
 - **Pavouk** – automatické vygenerování single-elimination pavouku podle
   standardního nasazování, včetně BYE pro počty mimo mocninu dvou a jejich
-  automatického postupu.
+  automatického postupu. Zápasy v pavouku se zapisují stejně jako ve
+  skupině – živě bod po bodu (žádné samostatné „zapsat ručně“ bez
+  skutečného skóre po setech), stejně pro admina, editora i rozhodčího.
 - **Živé skórování** – bod po bodu s konfigurovatelnými pravidly na úrovni
   turnaje (na kolik bodů, rozdíl, tiebreak, počet setů), s okamžitým
   přenosem přes WebSockety (Flask-SocketIO) všem, kdo se na zápas dívají,

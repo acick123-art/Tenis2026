@@ -27,23 +27,16 @@
             <div class="match-player {% if match.winner_entry_id == match.entry2_id %}winner{% elif not match.entry2 %}bye{% endif %}">
               <span>{{ match.entry2.display_name if match.entry2 else "—" }}</span>
             </div>
-            {% if match.score %}
+            {% if match.sets %}
+              <div class="match-score">
+                {% for s in match.sets %}{{ s.entry1_points }}:{{ s.entry2_points }}{% if not loop.last %}, {% endif %}{% endfor %}
+              </div>
+            {% elif match.score %}
               <div class="match-score">{{ match.score }}</div>
             {% endif %}
 
             {% if match.is_ready and tournament.can_be_scored_by(current_user) %}
               <p><a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat naživo</a></p>
-              <form class="match-form" method="post"
-                    action="{{ url_for('tournaments.record_result', tournament_id=tournament.id, match_id=match.id) }}">
-                {{ csrf_field() }}
-                <select name="winner_entry_id" required>
-                  <option value="">Vítěz…</option>
-                  <option value="{{ match.entry1_id }}">{{ match.entry1.display_name }}</option>
-                  <option value="{{ match.entry2_id }}">{{ match.entry2.display_name }}</option>
-                </select>
-                <input type="text" name="score" placeholder="skóre, např. 6-4 6-2">
-                <button class="btn btn-small" type="submit">Zapsat ručně</button>
-              </form>
             {% elif match.is_finished and current_user.is_admin %}
               <form class="match-form" method="post"
                     action="{{ url_for('tournaments.reset_match_result_route', tournament_id=tournament.id, match_id=match.id) }}"

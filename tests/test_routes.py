@@ -49,19 +49,23 @@ def test_full_singles_tournament_via_http(admin_client, app):
 
     round1 = Match.query.filter_by(tournament_id=tournament.id, round=1).all()
     for match in round1:
-        resp = client.post(
-            f"/tournaments/{tournament.id}/matches/{match.id}/result",
-            data={"winner_entry_id": match.entry1_id, "score": "6-0 6-0"},
-        )
-        assert resp.status_code == 302
+        client.post(f"/tournaments/{tournament.id}/matches/{match.id}/start")
+        for _ in range(6):
+            resp = client.post(
+                f"/tournaments/{tournament.id}/matches/{match.id}/point",
+                data={"entry_id": match.entry1_id},
+            )
+        assert resp.status_code == 200
 
     final = Match.query.filter_by(tournament_id=tournament.id, round=2).first()
     db.session.refresh(final)
-    resp = client.post(
-        f"/tournaments/{tournament.id}/matches/{final.id}/result",
-        data={"winner_entry_id": final.entry1_id, "score": "6-1 6-2"},
-    )
-    assert resp.status_code == 302
+    client.post(f"/tournaments/{tournament.id}/matches/{final.id}/start")
+    for _ in range(6):
+        resp = client.post(
+            f"/tournaments/{tournament.id}/matches/{final.id}/point",
+            data={"entry_id": final.entry1_id},
+        )
+    assert resp.status_code == 200
 
     db.session.refresh(tournament)
     assert tournament.status == Tournament.STATUS_COMPLETED
@@ -104,11 +108,13 @@ def test_full_doubles_tournament_via_http(admin_client, app):
 
     final = Match.query.filter_by(tournament_id=tournament.id, round=1).first()
     db.session.refresh(tournament)
-    resp = client.post(
-        f"/tournaments/{tournament.id}/matches/{final.id}/result",
-        data={"winner_entry_id": final.entry1_id, "score": "6-2 6-3"},
-    )
-    assert resp.status_code == 302
+    client.post(f"/tournaments/{tournament.id}/matches/{final.id}/start")
+    for _ in range(6):
+        resp = client.post(
+            f"/tournaments/{tournament.id}/matches/{final.id}/point",
+            data={"entry_id": final.entry1_id},
+        )
+    assert resp.status_code == 200
 
     db.session.refresh(tournament)
     assert tournament.status == Tournament.STATUS_COMPLETED

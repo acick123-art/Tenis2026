@@ -3,8 +3,8 @@ from datetime import date
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
-from app.access_control import match_access_required, roles_required
-from app.bracket import build_bracket, advance_winner, finalize_tournament, is_tournament_complete
+from app.access_control import roles_required
+from app.bracket import build_bracket
 from app.extensions import db
 from app.live_updates import notify_tournament
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, TournamentReferee, User
@@ -534,34 +534,6 @@ def generate_bracket(tournament_id):
     db.session.commit()
     notify_tournament(tournament.id)
     flash("Pavouk byl vygenerován.", "success")
-    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
-
-
-@tournaments_bp.route("/<int:tournament_id>/matches/<int:match_id>/result", methods=["POST"])
-@login_required
-@match_access_required
-def record_result(tournament_id, match_id):
-    tournament = Tournament.query.get_or_404(tournament_id)
-    match = Match.query.filter_by(id=match_id, tournament_id=tournament.id).first_or_404()
-
-    if not match.is_ready:
-        abort(400, "Tento zápas ještě nelze zapsat.")
-
-    winner_entry_id = request.form.get("winner_entry_id", type=int)
-    if winner_entry_id not in (match.entry1_id, match.entry2_id):
-        flash("Vítěz musí být jeden z hráčů/týmů zápasu.", "error")
-        return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
-
-    score = request.form.get("score", "").strip() or None
-    match.score = score
-    advance_winner(tournament, match, winner_entry_id)
-
-    if is_tournament_complete(tournament):
-        finalize_tournament(tournament)
-        flash("Turnaj byl dokončen a body byly připsány do žebříčku.", "success")
-
-    db.session.commit()
-    notify_tournament(tournament.id)
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
 
