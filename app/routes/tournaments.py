@@ -8,7 +8,7 @@ from app.bracket import build_bracket, advance_winner, finalize_tournament, is_t
 from app.extensions import db
 from app.live_updates import notify_tournament
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, TournamentReferee, User
-from app.round_robin import build_group_schedule
+from app.round_robin import build_group_schedule, sequential_match_order
 from app.standings import build_crosstable, compute_standings, seed_bracket_from_groups
 
 tournaments_bp = Blueprint("tournaments", __name__, url_prefix="/tournaments")
@@ -65,12 +65,7 @@ def _group_stage_context(tournament):
     # One flat list cycling through the courts in order - Court A's next
     # queued match, then Court B's, then Court C's, then back to Court A's
     # second match, and so on - instead of grouping by court or by round.
-    court_queues = [list(matches_by_court.get(court.id, [])) for court in courts]
-    matches_sequential = []
-    while any(court_queues):
-        for queue in court_queues:
-            if queue:
-                matches_sequential.append(queue.pop(0))
+    matches_sequential = sequential_match_order(courts, matches_by_court)
 
     groups = sorted(tournament.groups, key=lambda g: g.name)
     standings_by_group = {group.id: compute_standings(group) for group in groups}

@@ -38,14 +38,17 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   správa kurtů.
 - **Round-robin rozpis skupin** – automatické vygenerování rozpisu (každý s
   každým) pro každou skupinu a rozvržení zápasů na kurty tak, aby žádný
-  tým/hráč nebyl naplánován na dva kurty současně. Rozvržení navíc řeší i
-  praktickou stránku hraní: skupiny se na kurtech prolínají místo bloků
-  (nejdřív celá jedna skupina, pak druhá), tým se snaží rozprostřít mezi
-  různé kurty místo toho, aby pořád hrál na jednom, a nikdy nejde poslat
-  tým na stejný kurt hned na další zápas bez pauzy. Na stránce turnaje ve
-  skupinové fázi je rozpis vidět jak podle kurtů, tak postupně v pořadí,
-  jak se bude hrát – první zápas Kurtu A, pak Kurtu B, Kurtu C atd., pak
-  znovu druhý zápas Kurtu A a tak dál pod sebou.
+  tým/hráč nebyl naplánován na dva kurty současně. Kurty se drží striktně
+  vyrovnané (žádný kurt nezůstává pozadu), a v rámci toho se přednostně
+  řeší, aby měl tým mezi svými zápasy alespoň nějakou pauzu (ne hned další
+  zápas hned po sobě, klidně na jiném kurtu) – a až pak, aby nehrál pořád
+  na jednom kurtu a aby se skupiny na kurtech prolínaly místo bloků
+  (nejdřív celá jedna skupina, pak druhá). Není to tvrdá záruka – při málu
+  kurtů vůči počtu zápasů se to výjimečně nepovede – ale minimalizuje to,
+  jak často se to stane. Na stránce turnaje ve skupinové fázi je rozpis
+  vidět jak podle kurtů, tak postupně v pořadí, jak se bude hrát – první
+  zápas Kurtu A, pak Kurtu B, Kurtu C atd., pak znovu druhý zápas Kurtu A
+  a tak dál pod sebou.
 - **Pavouk** – automatické vygenerování single-elimination pavouku podle
   standardního nasazování, včetně BYE pro počty mimo mocninu dvou a jejich
   automatického postupu.

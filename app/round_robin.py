@@ -61,22 +61,73 @@ def _interleave_by_group(group_round_pairs):
     return merged
 
 
-def _pick_court(courts, entry1_id, entry2_id, order_by_court, last_court_of_entry, court_uses_of_entry):
+def sequential_match_order(courts, matches_by_court):
+    """Merge each court's own queue (already in play order) into one flat
+    list cycling through the courts - first match on court 1, then court
+    2, ..., then back to court 1's second match, and so on. This is the
+    order matches will actually be played in.
+    """
+    court_queues = [list(matches_by_court.get(court.id, [])) for court in courts]
+    sequential = []
+    while any(court_queues):
+        for queue in court_queues:
+            if queue:
+                sequential.append(queue.pop(0))
+    return sequential
+
+
+def _predicted_flat_position(court, order_by_court, court_rank, num_courts):
+    """Where a match would land in the cross-court sequential view
+    (sequential_match_order) if assigned to `court` right now - that view
+    cycles through the courts in rank order one "layer" (order_in_court
+    value) at a time, so a court currently holding `order_by_court[court]`
+    matches would place a new one at layer index `order_by_court[court]`
+    (0-based), i.e. flat position `layer * num_courts + rank`.
+    """
+    return order_by_court[court.id] * num_courts + court_rank[court.id]
+
+
+def _pick_court(courts, entry1_id, entry2_id, order_by_court, last_court_of_entry,
+                 court_uses_of_entry, court_rank, last_flat_position_of_entry):
     """Choose the best court for a match, preferring (in order):
 
-    1. A court whose most recently queued match doesn't already involve
-       either of these two entries - avoids a team being sent straight
-       back onto the same court for the very next match with no break.
-    2. A court neither entry has played on much before - spreads a team
+    1. Whichever courts currently have the shortest queue - this is a
+       hard floor, not just a tiebreaker. A court that falls behind stays
+       behind on its own: _predicted_flat_position naturally reads a
+       lagging court as "further from everyone's last match" too (its
+       next slot is a low layer index), so criterion 2 below would keep
+       preferring it right back - a feedback loop that can spiral into
+       one empty court while another does nearly the whole tournament.
+       Keeping courts strictly balanced first closes that loop.
+    2. Among those equally-loaded courts, one that wouldn't place either
+       entry right next to (or on top of) their own last match in the
+       cross-court sequential view - see _predicted_flat_position. Giving
+       a pair a bit of breathing room before their next match is the
+       primary goal among the load-balanced options, even if it means
+       revisiting a court sooner than criterion 3 below would like.
+    3. A court whose most recently queued match doesn't already involve
+       either of these two entries - avoids sending a team straight back
+       onto the very same court, when rest alone doesn't already decide it.
+    4. A court neither entry has played on much before - spreads a team
        across different courts over the tournament instead of parking it
        on one.
-    3. Whichever court has the shortest queue so far, to keep court loads
-       even.
 
-    Falls back through the list when the top preference can't be
-    satisfied by any court (e.g. only one court exists at all).
+    None of this beyond criterion 1 is a hard guarantee: with few enough
+    courts relative to how many matches share them, sometimes no
+    equally-loaded court can avoid forcing a pair back too soon, or back
+    onto the same court they just used - this just minimizes how often
+    that happens, in the priority order above.
     """
+    num_courts = len(courts)
+    min_load = min(order_by_court[court.id] for court in courts)
+
     def score(court):
+        overloaded = order_by_court[court.id] > min_load
+        predicted_position = _predicted_flat_position(court, order_by_court, court_rank, num_courts)
+        too_soon = (
+            predicted_position - last_flat_position_of_entry.get(entry1_id, -10**9) <= 1
+            or predicted_position - last_flat_position_of_entry.get(entry2_id, -10**9) <= 1
+        )
         just_played_here = (
             last_court_of_entry.get(entry1_id) == court.id
             or last_court_of_entry.get(entry2_id) == court.id
@@ -85,7 +136,7 @@ def _pick_court(courts, entry1_id, entry2_id, order_by_court, last_court_of_entr
             court_uses_of_entry.get(entry1_id, {}).get(court.id, 0)
             + court_uses_of_entry.get(entry2_id, {}).get(court.id, 0)
         )
-        return (just_played_here, familiarity, order_by_court[court.id])
+        return (overloaded, too_soon, just_played_here, familiarity)
 
     return min(courts, key=score)
 
@@ -95,11 +146,14 @@ def build_group_schedule(tournament):
     assign them to courts round by round.
 
     Beyond just avoiding double-booking an entry within the same round,
-    the court assignment also tries to: mix the groups together rather
-    than playing one group's matches before the other's, spread each
-    entry across different courts instead of parking it on one, and avoid
-    sending a team straight back onto the same court for the next match
-    with no break in between.
+    the court assignment also tries to (in this priority order): keep
+    every court's queue equally loaded, give a pair that just played some
+    breathing room before their next match instead of sending them right
+    back out, avoid sending a team straight back onto the same court
+    specifically, and spread each entry across different courts instead
+    of parking it on one. Matches from different groups are also mixed
+    together within each round rather than playing one group's matches
+    before the other's.
 
     Raises ValueError if the tournament isn't set up for a group stage yet
     (no groups, no courts, or an entry not assigned to any group).
@@ -123,10 +177,14 @@ def build_group_schedule(tournament):
 
     max_rounds = max((len(rounds) for rounds in group_rounds.values()), default=0)
 
+    court_rank = {court.id: i for i, court in enumerate(courts)}
+    num_courts = len(courts)
+
     matches = []
     order_by_court = {court.id: 0 for court in courts}
     last_court_of_entry = {}
     court_uses_of_entry = {}
+    last_flat_position_of_entry = {}
 
     for wave_index in range(max_rounds):
         group_round_pairs = [
@@ -136,7 +194,11 @@ def build_group_schedule(tournament):
         wave_matches = _interleave_by_group(group_round_pairs)
 
         for group_id, entry1_id, entry2_id in wave_matches:
-            court = _pick_court(courts, entry1_id, entry2_id, order_by_court, last_court_of_entry, court_uses_of_entry)
+            court = _pick_court(
+                courts, entry1_id, entry2_id, order_by_court, last_court_of_entry,
+                court_uses_of_entry, court_rank, last_flat_position_of_entry,
+            )
+            flat_position = _predicted_flat_position(court, order_by_court, court_rank, num_courts)
             order_by_court[court.id] += 1
             matches.append(Match(
                 tournament_id=tournament.id,
@@ -153,6 +215,8 @@ def build_group_schedule(tournament):
             for entry_id in (entry1_id, entry2_id):
                 uses = court_uses_of_entry.setdefault(entry_id, {})
                 uses[court.id] = uses.get(court.id, 0) + 1
+            last_flat_position_of_entry[entry1_id] = flat_position
+            last_flat_position_of_entry[entry2_id] = flat_position
 
     db.session.add_all(matches)
     tournament.status = Tournament.STATUS_GROUP_STAGE
