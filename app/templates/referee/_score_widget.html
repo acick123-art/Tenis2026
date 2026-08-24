@@ -55,7 +55,14 @@
               id="undo-point-{{ match.id }}">Vrátit poslední bod</button>
       <span id="finished-banner-{{ match.id }}" class="status-badge status-completed" hidden>Zápas dokončen</span>
     </p>
-    <p id="finished-refresh-hint-{{ match.id }}" class="finish-hint" hidden>Dashboard se za chvíli sám obnoví na další zápas…</p>
+    <div id="continue-wrap-{{ match.id }}" class="card continue-wrap" hidden>
+      <p class="finish-hint">
+        Zápas dokončen. Špatné skóre? Použij „Vrátit poslední bod“ a oprav ho, nebo
+        pokračuj na další zápas.
+      </p>
+      <button class="btn" type="button" data-action="continue"
+              id="continue-{{ match.id }}">Pokračovat na další zápas</button>
+    </div>
   </div>
 
   <script type="application/json" id="summary-{{ match.id }}">{{ summaries[match.id] | tojson }}</script>

@@ -55,21 +55,6 @@
         console.warn('WebSocket live updates unavailable:', err);
       }
 
-      // Once a match finishes there's nothing left to do with *this* panel -
-      // the court's next match (if any) only exists in a fresh render of
-      // _court_state() from the server, so the page reloads itself shortly
-      // after. Without this the referee is stuck staring at a locked,
-      // finished scoreboard with no way to move on to the next match.
-      const RELOAD_DELAY_MS = 1500;
-      const reloadScheduled = new Set();
-
-      function scheduleReloadAfterFinish(matchId) {
-        const key = String(matchId);
-        if (reloadScheduled.has(key)) return;
-        reloadScheduled.add(key);
-        setTimeout(() => window.location.reload(), RELOAD_DELAY_MS);
-      }
-
       function renderSummary(matchId, summary) {
         // Before the match starts there's nothing to score yet, so the whole
         // point-scoring board stays hidden behind a single big "start" CTA.
@@ -96,10 +81,13 @@
         document.getElementById(`minus-entry2-${matchId}`).disabled =
           !summary.started || summary.finished || summary.current_entry2_points === 0;
         document.getElementById(`finished-banner-${matchId}`).hidden = !summary.finished;
-        const hintEl = document.getElementById(`finished-refresh-hint-${matchId}`);
-        if (hintEl) hintEl.hidden = !summary.finished;
-
-        if (summary.finished) scheduleReloadAfterFinish(matchId);
+        // Once finished, the referee gets both options at once rather than
+        // being auto-advanced: "Vrátit poslední bod" (still enabled above)
+        // to correct a mis-tap, or this button when they're actually ready
+        // to move on - the next match only exists in a fresh render of the
+        // court's state from the server, so moving on means a reload.
+        const continueEl = document.getElementById(`continue-wrap-${matchId}`);
+        if (continueEl) continueEl.hidden = !summary.finished;
       }
 
       function showError(matchId, message) {
@@ -157,6 +145,10 @@
           const summary = await post(tournamentId, matchId, '/point/remove', formData);
           if (summary) renderSummary(matchId, summary);
         });
+      });
+
+      document.querySelectorAll('[data-action="continue"]').forEach((btn) => {
+        btn.addEventListener('click', () => window.location.reload());
       });
 
       const matchIds = Array.from(document.querySelectorAll('script[id^="summary-"]')).map((el) =>

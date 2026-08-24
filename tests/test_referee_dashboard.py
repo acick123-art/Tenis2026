@@ -121,7 +121,7 @@ def test_dashboard_shows_finished_court_as_no_active_match(admin_client, app):
     assert "Žádný aktivní zápas".encode() in resp.data
 
 
-def test_dashboard_renders_finished_refresh_hint_hook_for_current_match(admin_client, app):
+def test_dashboard_renders_continue_button_hook_for_current_match(admin_client, app):
     tournament = create_tournament(admin_client)
     for name in ["A", "B"]:
         create_player(admin_client, name)
@@ -145,11 +145,13 @@ def test_dashboard_renders_finished_refresh_hint_hook_for_current_match(admin_cl
 
     resp = client.get("/referee/")
     assert resp.status_code == 200
-    # The JS auto-reload (which lets the referee move on to the next match
-    # once this one finishes, without needing to know to refresh manually)
-    # hooks into this element - it must exist in the DOM for every current
-    # match, hidden until the match actually finishes.
-    assert f'id="finished-refresh-hint-{match.id}" class="finish-hint" hidden'.encode() in resp.data
+    # There's no automatic reload once a match finishes - the referee gets
+    # both "Vrátit poslední bod" (to correct a mis-tap) and this explicit
+    # continue button, and picks. It must exist in the DOM for every
+    # current match, hidden until the match actually finishes.
+    assert f'id="continue-wrap-{match.id}"'.encode() in resp.data
+    assert f'id="continue-{match.id}"'.encode() in resp.data
+    assert b'data-action="continue"' in resp.data
 
 
 def test_dashboard_shows_next_up_before_current_match_starts(admin_client, app):
