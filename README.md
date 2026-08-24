@@ -43,8 +43,9 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   (nejdřív celá jedna skupina, pak druhá), tým se snaží rozprostřít mezi
   různé kurty místo toho, aby pořád hrál na jednom, a nikdy nejde poslat
   tým na stejný kurt hned na další zápas bez pauzy. Na stránce turnaje ve
-  skupinové fázi je rozpis vidět jak podle kurtů, tak podle kol (všechny
-  zápasy daného kola pod sebou napříč kurty).
+  skupinové fázi je rozpis vidět jak podle kurtů, tak postupně v pořadí,
+  jak se bude hrát – první zápas Kurtu A, pak Kurtu B, Kurtu C atd., pak
+  znovu druhý zápas Kurtu A a tak dál pod sebou.
 - **Pavouk** – automatické vygenerování single-elimination pavouku podle
   standardního nasazování, včetně BYE pro počty mimo mocninu dvou a jejich
   automatického postupu.

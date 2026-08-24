@@ -40,39 +40,37 @@
   </div>
 
   <div class="card">
-    <h2>Rozpis podle kol</h2>
-    {% for round_number in matches_by_round.keys() | sort %}
-      <h3>Kolo {{ round_number }}</h3>
-      {% set round_matches = matches_by_round[round_number] %}
-      <table>
-        <thead><tr><th>Kurt</th><th>Skupina</th><th>Zápas</th><th>Výsledek</th><th></th></tr></thead>
-        <tbody>
-          {% for match in round_matches %}
-            <tr>
-              <td>{{ match.court.name if match.court else "—" }}</td>
-              <td>{{ match.group.name }}</td>
-              <td>{{ match.entry1.display_name }} vs. {{ match.entry2.display_name }}</td>
-              <td>
-                {% if match.is_finished %}
-                  <span class="status-badge status-completed">
-                    {{ "vítěz: " ~ match.entry1.display_name if match.winner_entry_id == match.entry1_id else "vítěz: " ~ match.entry2.display_name }}
-                  </span>
-                {% elif match.started %}
-                  probíhá
-                {% else %}
-                  —
-                {% endif %}
-              </td>
-              <td>
-                {% if not match.is_finished and tournament.can_be_scored_by(current_user) %}
-                  <a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat</a>
-                {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% endfor %}
+    <h2>Rozpis postupně</h2>
+    <p class="field-hint">Pořadí, jak půjdou zápasy hrát – nejdřív další zápas na Kurtu A, pak na Kurtu B, na Kurtu C atd., pak znovu druhý zápas na Kurtu A a tak dál.</p>
+    <table>
+      <thead><tr><th>Kurt</th><th>Skupina</th><th>Kolo</th><th>Zápas</th><th>Výsledek</th><th></th></tr></thead>
+      <tbody>
+        {% for match in matches_sequential %}
+          <tr>
+            <td>{{ match.court.name if match.court else "—" }}</td>
+            <td>{{ match.group.name }}</td>
+            <td>{{ match.round }}</td>
+            <td>{{ match.entry1.display_name }} vs. {{ match.entry2.display_name }}</td>
+            <td>
+              {% if match.is_finished %}
+                <span class="status-badge status-completed">
+                  {{ "vítěz: " ~ match.entry1.display_name if match.winner_entry_id == match.entry1_id else "vítěz: " ~ match.entry2.display_name }}
+                </span>
+              {% elif match.started %}
+                probíhá
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td>
+              {% if not match.is_finished and tournament.can_be_scored_by(current_user) %}
+                <a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 
   <div class="card">
