@@ -75,6 +75,9 @@ def _group_stage_context(tournament):
     all_group_matches_finished = not any(
         m.phase == Match.PHASE_GROUP and m.winner_entry_id is None for m in tournament.matches
     )
+    total_qualifiers = sum(
+        min(tournament.advance_per_group or 2, len(group.entries)) for group in groups
+    )
     return {
         "courts": courts,
         "groups": groups,
@@ -83,20 +86,33 @@ def _group_stage_context(tournament):
         "standings_by_group": standings_by_group,
         "crosstables_by_group": crosstables_by_group,
         "all_group_matches_finished": all_group_matches_finished,
+        "total_qualifiers": total_qualifiers,
     }
 
 
 def _bracket_context(tournament):
-    rounds = {}
-    for match in tournament.matches:
-        if match.phase != Match.PHASE_BRACKET:
-            continue
-        rounds.setdefault(match.round, []).append(match)
-    for matches in rounds.values():
-        matches.sort(key=lambda m: m.slot)
+    def rounds_for(bracket_type):
+        rounds = {}
+        for match in tournament.matches:
+            if match.phase != Match.PHASE_BRACKET or match.bracket_type != bracket_type:
+                continue
+            rounds.setdefault(match.round, []).append(match)
+        for matches in rounds.values():
+            matches.sort(key=lambda m: m.slot)
+        return rounds
+
+    bracket_sections = [
+        {"label": Match.BRACKET_LABELS[Match.BRACKET_MAIN], "rounds": rounds_for(Match.BRACKET_MAIN),
+         "total_rounds": tournament.total_rounds},
+    ]
+    if tournament.has_plate_bracket:
+        bracket_sections.append({
+            "label": Match.BRACKET_LABELS[Match.BRACKET_PLATE], "rounds": rounds_for(Match.BRACKET_PLATE),
+            "total_rounds": tournament.plate_total_rounds,
+        })
 
     results = sorted(tournament.results, key=lambda r: r.points, reverse=True)
-    return {"rounds": rounds, "results": results}
+    return {"bracket_sections": bracket_sections, "results": results}
 
 
 def _available_referees(tournament):
@@ -500,15 +516,20 @@ def generate_bracket_from_groups(tournament_id):
         flash("Před vygenerováním pavouku je potřeba přiřadit aspoň jednoho rozhodčího.", "error")
         return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
+    main_bracket_size = request.form.get("main_bracket_size", type=int)
+
     try:
-        seed_bracket_from_groups(tournament)
+        seed_bracket_from_groups(tournament, main_bracket_size=main_bracket_size)
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
     db.session.commit()
     notify_tournament(tournament.id)
-    flash("Pavouk byl vygenerován z výsledků skupin.", "success")
+    if tournament.has_plate_bracket:
+        flash("Velký i malý pavouk byly vygenerovány z výsledků skupin.", "success")
+    else:
+        flash("Pavouk byl vygenerován z výsledků skupin.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
 

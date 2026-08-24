@@ -240,13 +240,13 @@ def _cascade_reset_bracket_descendants(tournament, match):
     """Wipe out anything downstream that depended on `match`'s winner,
     recursively, before `match` itself gets cleared by the caller.
     """
-    if match.round == tournament.total_rounds:
+    if match.round == tournament.total_rounds_for(match.bracket_type):
         if tournament.status == Tournament.STATUS_COMPLETED:
             PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).delete()
             tournament.status = Tournament.STATUS_IN_PROGRESS
         return
 
-    next_match = get_match(tournament, match.round + 1, match.slot // 2)
+    next_match = get_match(tournament, match.round + 1, match.slot // 2, match.bracket_type)
     if next_match is None:
         return
 

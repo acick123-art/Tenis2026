@@ -150,7 +150,7 @@ def build_crosstable(group):
     return {"entries": [row["entry"] for row in rows], "grid": grid}
 
 
-def seed_bracket_from_groups(tournament, advance_per_group=None):
+def seed_bracket_from_groups(tournament, advance_per_group=None, main_bracket_size=None):
     """Take the top `advance_per_group` finishers of every group and seed
     them into a fresh single-elimination bracket.
 
@@ -160,6 +160,13 @@ def seed_bracket_from_groups(tournament, advance_per_group=None):
     power-of-two case, but isn't a general guarantee for uneven group
     sizes or byes - a full group-stage-rematch-avoidance draw is out of
     scope here.
+
+    If `main_bracket_size` is given and smaller than the total number of
+    qualifiers, only the top `main_bracket_size` of them (by that same
+    seeding order) go into the main ("velký") bracket - the rest are seeded
+    into a second, independent plate/consolation ("malý") bracket instead
+    of just dropping out of the tournament. Leave it None (or >= the total
+    qualifier count) for the traditional single-bracket behaviour.
     """
     groups = sorted(tournament.groups, key=lambda g: g.name)
     if not groups:
@@ -183,5 +190,19 @@ def seed_bracket_from_groups(tournament, advance_per_group=None):
     if len(seeded_entries) < 2:
         raise ValueError("Ze skupin nepostupuje dost týmů pro pavouk.")
 
-    build_bracket(tournament, seeded_entries)
+    if main_bracket_size is None or main_bracket_size >= len(seeded_entries):
+        build_bracket(tournament, seeded_entries, bracket_type=Match.BRACKET_MAIN)
+        return seeded_entries
+
+    if main_bracket_size < 2:
+        raise ValueError("Velký pavouk musí mít aspoň 2 týmy.")
+
+    plate_entries = seeded_entries[main_bracket_size:]
+    if len(plate_entries) == 1:
+        raise ValueError(
+            "Do malého pavouka by zbyl jen 1 tým - uprav počet týmů pro velký pavouk."
+        )
+
+    build_bracket(tournament, seeded_entries[:main_bracket_size], bracket_type=Match.BRACKET_MAIN)
+    build_bracket(tournament, plate_entries, bracket_type=Match.BRACKET_PLATE)
     return seeded_entries

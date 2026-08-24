@@ -54,3 +54,51 @@ def test_generate_bracket_from_groups_via_http(admin_client, app):
     bracket_view = client.get(f"/tournaments/{tournament.id}")
     assert bracket_view.status_code == 200
     assert "Finále".encode() in bracket_view.data
+
+
+def test_generate_bracket_from_groups_with_main_bracket_size_splits_into_plate(admin_client, app):
+    client = admin_client
+    client.post("/tournaments/new", data={"name": "SplitBracket", "event_date": "", "format": "singles"})
+    tournament = Tournament.query.filter_by(name="SplitBracket").first()
+
+    names = [f"P{i}" for i in range(6)]
+    for name in names:
+        client.post("/players/new", data={"name": name, "email": ""})
+    players = {p.name: p for p in Player.query.all()}
+
+    client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Court 1"})
+    client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Group A"})
+    client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Group B"})
+    group_a = Group.query.filter_by(tournament_id=tournament.id, name="Group A").first()
+    group_b = Group.query.filter_by(tournament_id=tournament.id, name="Group B").first()
+
+    for name in names[:3]:
+        client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id, "group_id": group_a.id})
+    for name in names[3:]:
+        client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id, "group_id": group_b.id})
+
+    tournament.advance_per_group = 3
+    db.session.commit()
+
+    assign_referee(tournament.id)
+    client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    for match in Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP).all():
+        db.session.add(MatchSet(match_id=match.id, set_number=1, entry1_points=6, entry2_points=2, winner_entry_id=match.entry1_id))
+        match.winner_entry_id = match.entry1_id
+    db.session.commit()
+
+    resp = client.post(
+        f"/tournaments/{tournament.id}/bracket/from-groups", data={"main_bracket_size": "4"}
+    )
+    assert resp.status_code == 302
+
+    db.session.refresh(tournament)
+    assert tournament.total_rounds == 2
+    assert tournament.plate_total_rounds == 1
+    assert tournament.has_plate_bracket is True
+
+    view = client.get(f"/tournaments/{tournament.id}")
+    assert view.status_code == 200
+    assert "Velký pavouk".encode() in view.data
+    assert "Malý pavouk".encode() in view.data

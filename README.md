@@ -54,6 +54,17 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   automatického postupu. Zápasy v pavouku se zapisují stejně jako ve
   skupině – živě bod po bodu (žádné samostatné „zapsat ručně“ bez
   skutečného skóre po setech), stejně pro admina, editora i rozhodčího.
+- **Velký a malý pavouk** – při generování pavouku ze skupin lze volitelně
+  zadat, kolik z postupujících půjde do velkého (hlavního) pavouku; zbytek
+  (podle pořadí, jak postoupili ze skupin) se automaticky rozehraje ve
+  vlastním, nezávislém malém pavouku místo aby ze soutěže úplně vypadli.
+  Oba pavouky se skórují a opravují stejně a nezávisle na sobě. Turnaj je
+  dohraný, až mají finále obou pavouků vítěze. Vítěz malého pavouku dostává
+  do žebříčku stejný počet bodů jako vítěz velkého („Champion“), jen s jiným
+  označením umístění („Vítěz malého pavouka“), aby bylo na žebříčku jasné,
+  že nejde o skutečného vítěze turnaje; ostatní umístění v malém pavouku
+  mají u sebe v závorce „(malý pavouk)“. Nezadá-li se nic, chová se to jako
+  dřív – jeden pavouk pro všechny postupující.
 - **Živé skórování** – bod po bodu s konfigurovatelnými pravidly na úrovni
   turnaje (na kolik bodů, rozdíl, tiebreak, počet setů), s okamžitým
   přenosem přes WebSockety (Flask-SocketIO) všem, kdo se na zápas dívají,

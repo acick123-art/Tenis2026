@@ -103,6 +103,13 @@ class Tournament(db.Model):
     num_groups = db.Column(db.Integer, nullable=True)
     advance_per_group = db.Column(db.Integer, nullable=True, default=2)
 
+    # Set only when the group-stage qualifiers were split into two brackets:
+    # the top finishers into the main ("velký") bracket (sized by
+    # `total_rounds`, same as a tournament with a single bracket) and the
+    # rest into a second, independent "plate"/consolation ("malý") bracket
+    # sized by this field. None means there's no plate bracket at all.
+    plate_total_rounds = db.Column(db.Integer, nullable=True)
+
     # Scoring rules for live match scoring (a simplified "race to N points"
     # format, not full tennis games/sets with 15-30-40-advantage).
     points_to_win = db.Column(db.Integer, nullable=False, default=6)
@@ -151,8 +158,22 @@ class Tournament(db.Model):
     def has_group_stage(self):
         return bool(self.groups)
 
-    def matches_in_round(self, round_number):
-        return [m for m in self.matches if m.round == round_number]
+    @property
+    def has_plate_bracket(self):
+        return bool(self.plate_total_rounds)
+
+    def total_rounds_for(self, bracket_type):
+        """How many rounds the given bracket ("main" or "plate") has. Each
+        bracket is sized independently since a plate draw usually has far
+        fewer entries than the main one."""
+        if bracket_type == Match.BRACKET_PLATE:
+            return self.plate_total_rounds
+        return self.total_rounds
+
+    def matches_in_round(self, round_number, bracket_type=None):
+        if bracket_type is None:
+            return [m for m in self.matches if m.round == round_number]
+        return [m for m in self.matches if m.round == round_number and m.bracket_type == bracket_type]
 
     def can_be_scored_by(self, user):
         """Admins/editors can score any tournament; a referee only the
@@ -285,12 +306,23 @@ class Match(db.Model):
     PHASE_GROUP = "group"
     PHASE_BRACKET = "bracket"
 
+    # Which of a tournament's (up to two) elimination brackets a bracket-phase
+    # match belongs to. Meaningless for group-phase matches, which just carry
+    # the default. See Tournament.plate_total_rounds for how a plate bracket
+    # comes to exist at all.
+    BRACKET_MAIN = "main"
+    BRACKET_PLATE = "plate"
+    BRACKET_LABELS = {BRACKET_MAIN: "Velký pavouk", BRACKET_PLATE: "Malý pavouk"}
+
     id = db.Column(db.Integer, primary_key=True)
     tournament_id = db.Column(db.Integer, db.ForeignKey("tournaments.id"), nullable=False)
     phase = db.Column(db.String(20), nullable=False, default=PHASE_BRACKET)
+    bracket_type = db.Column(db.String(20), nullable=False, default=BRACKET_MAIN)
 
     # Bracket-phase addressing: round 1 = first round, total_rounds = final;
-    # slot = position within the round (0-indexed).
+    # slot = position within the round (0-indexed). Round/slot are only
+    # unique together within one bracket_type, since the main and plate
+    # brackets are numbered independently.
     # Group-phase: round = round-robin round number within the group; slot unused.
     round = db.Column(db.Integer, nullable=False)
     slot = db.Column(db.Integer, nullable=True)
@@ -322,7 +354,7 @@ class Match(db.Model):
     )
 
     __table_args__ = (
-        db.UniqueConstraint("tournament_id", "round", "slot", name="uq_match_position"),
+        db.UniqueConstraint("tournament_id", "round", "slot", "bracket_type", name="uq_match_position"),
     )
 
     @property
