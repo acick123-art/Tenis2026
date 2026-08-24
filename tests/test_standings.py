@@ -150,7 +150,8 @@ def test_build_crosstable_shows_finished_and_unplayed_matches(app):
     finish_match_directly(match_a_b, 6, 2, winner_entry_id=match_a_b.entry1_id)
 
     crosstable = build_crosstable(group)
-    assert [e.id for e in crosstable["entries"]] == [row["entry"].id for row in compute_standings(group)]
+    # fixed seed order (join order), not live standings rank
+    assert [e.id for e in crosstable["entries"]] == [e.id for e in sorted(entries, key=lambda e: e.seed)]
 
     by_entry_id = {line["row"]["entry"].id: line for line in crosstable["grid"]}
     entry_ids = [e.id for e in crosstable["entries"]]
@@ -177,6 +178,40 @@ def test_build_crosstable_shows_finished_and_unplayed_matches(app):
         if entry_ids[i] == third_entry.id:
             continue
         assert cell["score"] is None
+
+
+def test_build_crosstable_order_stays_fixed_by_seed_even_as_rank_changes(app):
+    tournament, groups, all_entries = make_group_tournament(app, group_sizes=[3])
+    group = groups[0]
+    e1, e2, e3 = all_entries[group.id]  # seeds 1, 2, 3 in that order
+    build_group_schedule(tournament)
+
+    crosstable_before = build_crosstable(group)
+    assert [e.id for e in crosstable_before["entries"]] == [e1.id, e2.id, e3.id]
+
+    matches = Match.query.filter_by(tournament_id=tournament.id).all()
+
+    def find_match(a, b):
+        for m in matches:
+            if {m.entry1_id, m.entry2_id} == {a.id, b.id}:
+                return m
+        raise AssertionError("match not found")
+
+    # lowest-seeded entry (e1) loses both its matches, so its rank drops to
+    # last - but its position in the crosstable must not move.
+    finish_match_directly(find_match(e1, e2), 2, 6, winner_entry_id=e2.id)
+    finish_match_directly(find_match(e1, e3), 0, 6, winner_entry_id=e3.id)
+
+    standings = compute_standings(group)
+    assert standings[-1]["entry"].id == e1.id  # rank did change
+
+    crosstable_after = build_crosstable(group)
+    assert [e.id for e in crosstable_after["entries"]] == [e1.id, e2.id, e3.id]  # order didn't
+
+    # the "Pořadí" (rank) value shown per row does reflect the new standings
+    rank_by_entry_id = {row["entry"].id: row["rank"] for row in standings}
+    for line in crosstable_after["grid"]:
+        assert line["row"]["rank"] == rank_by_entry_id[line["row"]["entry"].id]
 
 
 def test_build_crosstable_shows_manually_recorded_result_without_sets(app):

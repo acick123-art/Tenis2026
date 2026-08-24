@@ -105,16 +105,23 @@ def _crosstable_cell(match, viewpoint_entry_id):
 
 
 def build_crosstable(group):
-    """Head-to-head grid for a group: rows and columns are its entries (in
-    standings order), each cell the two entries' score - the "classic
-    table" format from the legacy app, as opposed to the plain ranked list
-    `compute_standings` produces on its own.
+    """Head-to-head grid for a group: rows and columns are its entries,
+    each cell the two entries' score - the "classic table" format from the
+    legacy app, as opposed to the plain ranked list `compute_standings`
+    produces on its own.
+
+    Row/column order is fixed to however entries first joined the group
+    (TournamentEntry.seed) rather than the current standings rank: with
+    live results coming in, re-sorting the whole grid every time someone's
+    rank shifts would make it hard to track "who's this row again" -  the
+    up-to-date rank is still shown as a value in its own column, it just
+    doesn't reorder the table.
 
     A cell stays blank until the match has actually been played (round-robin
     scheduling creates every pairing's Match row upfront, so "the row
     exists" alone doesn't mean anything happened yet).
     """
-    rows = compute_standings(group)
+    rows = sorted(compute_standings(group), key=lambda r: r["entry"].seed)
     entry_ids = [row["entry"].id for row in rows]
 
     matches_by_pair = {}

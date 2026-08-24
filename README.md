@@ -80,7 +80,11 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   klasickou křížovou tabulku (kdo s kým a jak hrál) a nastavit, jak dlouho
   se má každá z nich zobrazovat. Když jsou zapnuté obě, monitor mezi nimi
   automaticky střídá; když je zapnutá jen jedna, zůstává zobrazená natrvalo
-  bez překlápění.
+  bez překlápění. Pořadí řádků i sloupců v křížové tabulce je pevné podle
+  toho, jak týmy do skupiny poprvé přibyly, a dál se s výsledky nepřehazuje
+  – přehazuje se jen hodnota ve sloupci „Pořadí“. Díky tomu zůstává vždycky
+  jasné, který řádek/sloupec patří kterému týmu, i když se pořadí ve
+  skupině mění.
 
 ## Instalace a spuštění
 
