@@ -42,7 +42,9 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   praktickou stránku hraní: skupiny se na kurtech prolínají místo bloků
   (nejdřív celá jedna skupina, pak druhá), tým se snaží rozprostřít mezi
   různé kurty místo toho, aby pořád hrál na jednom, a nikdy nejde poslat
-  tým na stejný kurt hned na další zápas bez pauzy.
+  tým na stejný kurt hned na další zápas bez pauzy. Na stránce turnaje ve
+  skupinové fázi je rozpis vidět jak podle kurtů, tak podle kol (všechny
+  zápasy daného kola pod sebou napříč kurty).
 - **Pavouk** – automatické vygenerování single-elimination pavouku podle
   standardního nasazování, včetně BYE pro počty mimo mocninu dvou a jejich
   automatického postupu.

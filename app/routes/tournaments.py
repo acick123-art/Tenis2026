@@ -56,10 +56,16 @@ def new_tournament():
 
 def _group_stage_context(tournament):
     matches_by_court = {}
+    matches_by_round = {}
     for match in tournament.matches:
         matches_by_court.setdefault(match.court_id, []).append(match)
+        matches_by_round.setdefault(match.round, []).append(match)
     for matches in matches_by_court.values():
         matches.sort(key=lambda m: m.order_in_court)
+    for matches in matches_by_round.values():
+        # Court name (not id) so the row order matches the "Rozpis podle
+        # kurtů" table's court ordering below it.
+        matches.sort(key=lambda m: (m.court.name if m.court else "", m.order_in_court or 0))
     courts = sorted(tournament.courts, key=lambda c: c.name)
     groups = sorted(tournament.groups, key=lambda g: g.name)
     standings_by_group = {group.id: compute_standings(group) for group in groups}
@@ -71,6 +77,7 @@ def _group_stage_context(tournament):
         "courts": courts,
         "groups": groups,
         "matches_by_court": matches_by_court,
+        "matches_by_round": matches_by_round,
         "standings_by_group": standings_by_group,
         "crosstables_by_group": crosstables_by_group,
         "all_group_matches_finished": all_group_matches_finished,
