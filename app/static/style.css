@@ -393,6 +393,38 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 .monitor-view h2 { font-size: 1.5rem; }
 .monitor-view table { font-size: 1.1rem; }
 
+/* Final results slide - one big, centered entry per placement (team name
+   over player names, when there's a team name to show) rather than a
+   compact table, so it reads well from across the room. */
+.final-results-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  text-align: center;
+}
+.final-results-row {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.final-results-row:last-child { border-bottom: none; }
+.final-results-placement {
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 1.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.final-results-name {
+  font-weight: 700;
+  font-size: 1.7rem;
+  margin-top: 0.2rem;
+}
+.final-results-sub {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin-top: 0.2rem;
+}
+
 .crosstable-wrap { overflow-x: auto; }
 
 .monitor-view .crosstable {

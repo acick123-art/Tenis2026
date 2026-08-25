@@ -58,7 +58,7 @@
     <p><span class="status-badge status-{{ tournament.status }}">{{ tournament.status }}</span></p>
 
     {% set show_group_slides = tournament.has_group_stage and (tournament.monitor_show_standings or tournament.monitor_show_crosstable) %}
-    {% set show_results_slide = results and tournament.monitor_show_results %}
+    {% set show_results_slide = monitor_results and tournament.monitor_show_results %}
     {% if tournament.has_group_stage and tournament.monitor_show_standings %}
       {% set active_slide = "standings" %}
     {% elif tournament.has_group_stage and tournament.monitor_show_crosstable %}
@@ -151,23 +151,15 @@
       <div class="monitor-slide" data-slide="results" {% if active_slide != "results" %}hidden{% endif %}>
         <div class="card">
           <h2>Výsledky turnaje</h2>
-          <table>
-            <thead><tr><th>Hráč</th><th>Umístění</th><th>Body</th></tr></thead>
-            <tbody>
-              {% for result in results %}
-                {% if not result.partner_id or result.player_id < result.partner_id %}
-                  <tr>
-                    <td>
-                      {{ result.player.name }}
-                      {% if result.partner %} / {{ result.partner.name }}{% endif %}
-                    </td>
-                    <td>{{ result.placement }}</td>
-                    <td>{{ result.points }}</td>
-                  </tr>
-                {% endif %}
-              {% endfor %}
-            </tbody>
-          </table>
+          <ol class="final-results-list">
+            {% for row in monitor_results %}
+              <li class="final-results-row">
+                <div class="final-results-placement">{{ row.placement }}</div>
+                <div class="final-results-name">{{ row.main_name }}</div>
+                {% if row.sub_name %}<div class="final-results-sub">{{ row.sub_name }}</div>{% endif %}
+              </li>
+            {% endfor %}
+          </ol>
         </div>
       </div>
     {% endif %}

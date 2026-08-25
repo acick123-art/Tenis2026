@@ -99,6 +99,45 @@ def test_monitor_bracket_shows_team_name_only_and_live_score(admin_client, app):
     assert ">1</span>".encode() in resp.data
 
 
+def test_monitor_results_show_team_name_with_players_underneath_and_no_points(admin_client, app):
+    client = admin_client
+    client.post("/tournaments/new", data={"name": "ResultsTeamCup", "event_date": "", "format": "doubles"})
+    tournament = Tournament.query.filter_by(name="ResultsTeamCup").first()
+
+    for name in ["A1", "A2", "B1", "B2"]:
+        client.post("/players/new", data={"name": name, "email": ""})
+    players = {p.name: p for p in Player.query.all()}
+    client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["A1"].id, "partner_id": players["A2"].id, "team_name": "Raketa"},
+    )
+    client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["B1"].id, "partner_id": players["B2"].id, "team_name": "Blesk"},
+    )
+    assign_referee(tournament.id)
+    client.post(f"/tournaments/{tournament.id}/generate")
+
+    match = Match.query.filter_by(tournament_id=tournament.id).first()
+    client.post(f"/tournaments/{tournament.id}/matches/{match.id}/start")
+    for _ in range(6):
+        client.post(
+            f"/tournaments/{tournament.id}/matches/{match.id}/point",
+            data={"entry_id": match.entry1_id},
+        )
+    db.session.refresh(tournament)
+    assert tournament.status == Tournament.STATUS_COMPLETED
+
+    resp = client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert "Raketa".encode() in resp.data
+    assert "Blesk".encode() in resp.data
+    # the team name is the headline - player names still show, just smaller
+    assert "A1 / A2".encode() in resp.data
+    assert "B1 / B2".encode() in resp.data
+    assert b"Body" not in resp.data
+
+
 def test_monitor_shows_bracket(admin_client, app):
     client = admin_client
     client.post("/tournaments/new", data={"name": "MonitorBracket", "event_date": "", "format": "singles"})

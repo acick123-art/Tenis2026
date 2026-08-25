@@ -124,7 +124,33 @@ def _bracket_context(tournament):
         })
 
     results = sorted(tournament.results, key=lambda r: r.points, reverse=True)
-    return {"bracket_sections": bracket_sections, "results": results}
+
+    # The monitor's results slide shows one row per team, not per player,
+    # and prefers a doubles entry's team name over the players' names (with
+    # the names kept underneath, smaller, only when there's a team name to
+    # show alongside) - resolved by matching each result back to the entry
+    # it was credited from, since PlayerTournamentResult only stores player
+    # ids, not the entry itself.
+    entries_by_players = {}
+    for entry in tournament.entries:
+        key = frozenset(pid for pid in (entry.player_id, entry.partner_id) if pid is not None)
+        entries_by_players[key] = entry
+
+    monitor_results = []
+    for result in results:
+        if result.partner_id and result.player_id >= result.partner_id:
+            continue
+        key = frozenset(pid for pid in (result.player_id, result.partner_id) if pid is not None)
+        entry = entries_by_players.get(key)
+        if entry and entry.team_name:
+            main_name, sub_name = entry.team_name, entry.players_label
+        elif result.partner:
+            main_name, sub_name = f"{result.player.name} / {result.partner.name}", None
+        else:
+            main_name, sub_name = result.player.name, None
+        monitor_results.append({"placement": result.placement, "main_name": main_name, "sub_name": sub_name})
+
+    return {"bracket_sections": bracket_sections, "results": results, "monitor_results": monitor_results}
 
 
 def _available_referees(tournament):
