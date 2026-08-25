@@ -83,6 +83,19 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   atd. tam, kde v pavouku vznikají), "Malé finále" stejným způsobem níž.
   Admin stránka turnaje si drží svůj current přehled po kolech (se
   skórovacími tlačítky) - schéma se spojnicemi je jen pro veřejný monitor.
+  Po vygenerování pavouku admin stránka turnaje nezmizí ani přehled
+  skupinové fáze (pořadí + oba rozpisy zápasů) - zůstává vidět pod
+  pavoukem, jen bez tlačítek na skórování/opravu (výsledky skupin jsou po
+  vygenerování pavouku zamčené).
+
+  Zápasy pavouka (velkého i malého) automaticky dostanou i kurt, na
+  stejný způsob jako rozpis skupin - protože se ale (na rozdíl od skupin)
+  neví dopředu, kdo bude hrát druhé a další kolo, dokud se neodehraje to
+  předchozí, rozdělují se kurty jen podle zatížení (rovnoměrně), ne podle
+  konkrétních týmů. Výjimka: finále (o 1.–2. místo) je vždy na prvním
+  kurtu podle abecedy a zápas o 3. místo vždy na druhém, bez ohledu na
+  vytížení - ty dva kurty pak fungují jako "hlavní/vedlejší kurt" celého
+  turnaje.
 - **Živé skórování** – bod po bodu s konfigurovatelnými pravidly na úrovni
   turnaje (na kolik bodů, rozdíl, tiebreak, počet setů), s okamžitým
   přenosem přes WebSockety (Flask-SocketIO) všem, kdo se na zápas dívají,

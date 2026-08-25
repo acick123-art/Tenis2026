@@ -1,0 +1,126 @@
+{# Read-only or editable summary of the group stage: standings + both
+   schedule views. Used by both groups.html (during the group stage,
+   editable=true - scoring/correction buttons shown) and bracket.html
+   (once a bracket exists, editable=false - group results are locked by
+   then, so no point offering buttons that would just error out). #}
+<div class="card">
+  <h2>Pořadí ve skupinách</h2>
+  {% for group in groups %}
+    <h3>{{ group.name }}</h3>
+    {% set standings = standings_by_group.get(group.id, []) %}
+    <table>
+      <thead>
+        <tr><th>#</th><th>{{ "Tým" if tournament.is_doubles else "Hráč" }}</th><th>Z</th><th>V</th><th>P</th><th>Body</th><th>Rozdíl</th></tr>
+      </thead>
+      <tbody>
+        {% for row in standings %}
+          <tr {% if row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
+            <td>{{ row.rank }}</td>
+            <td>{{ row.entry.short_label }}</td>
+            <td>{{ row.matches_played }}</td>
+            <td>{{ row.wins }}</td>
+            <td>{{ row.losses }}</td>
+            <td>{{ row.points_won }}:{{ row.points_lost }}</td>
+            <td>{{ "+" if row.point_diff >= 0 else "" }}{{ row.point_diff }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endfor %}
+  {% if editable %}
+    <p class="match-score">Zvýrazněné řádky postupují do pavouku (top {{ tournament.advance_per_group or 2 }} z každé skupiny).</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Rozpis postupně</h2>
+  <p class="field-hint">Pořadí, jak půjdou zápasy hrát – nejdřív další zápas na Kurtu A, pak na Kurtu B, na Kurtu C atd., pak znovu druhý zápas na Kurtu A a tak dál.</p>
+  <table>
+    <thead><tr><th>Kurt</th><th>Skupina</th><th>Kolo</th><th>Zápas</th><th>Výsledek</th>{% if editable %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+      {% for match in matches_sequential %}
+        <tr>
+          <td>{{ match.court.name if match.court else "—" }}</td>
+          <td>{{ match.group.name }}</td>
+          <td>{{ match.round }}</td>
+          <td>{{ match.entry1.short_label }} vs. {{ match.entry2.short_label }}</td>
+          <td>
+            {% if match.is_finished %}
+              <span class="status-badge status-completed">
+                {{ "vítěz: " ~ match.entry1.short_label if match.winner_entry_id == match.entry1_id else "vítěz: " ~ match.entry2.short_label }}
+              </span>
+            {% elif match.started %}
+              probíhá
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          {% if editable %}
+            <td>
+              {% if not match.is_finished and tournament.can_be_scored_by(current_user) %}
+                <a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat</a>
+              {% elif match.is_finished and current_user.is_admin %}
+                <form class="inline" method="post"
+                      action="{{ url_for('tournaments.reset_match_result_route', tournament_id=tournament.id, match_id=match.id) }}"
+                      onsubmit="return confirm('Zrušit zapsaný výsledek tohoto zápasu? Bude ho pak potřeba znovu odehrát.');">
+                  {{ csrf_field() }}
+                  <button class="btn btn-small btn-danger" type="submit">Opravit výsledek</button>
+                </form>
+              {% endif %}
+            </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>Rozpis podle kurtů</h2>
+  {% for court in courts %}
+    <h3>{{ court.name }}</h3>
+    {% set court_matches = matches_by_court.get(court.id, []) %}
+    {% if court_matches %}
+      <table>
+        <thead><tr><th>#</th><th>Skupina</th><th>Kolo</th><th>Zápas</th><th>Výsledek</th>{% if editable %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+          {% for match in court_matches %}
+            <tr>
+              <td>{{ match.order_in_court }}</td>
+              <td>{{ match.group.name }}</td>
+              <td>{{ match.round }}</td>
+              <td>{{ match.entry1.short_label }} vs. {{ match.entry2.short_label }}</td>
+              <td>
+                {% if match.is_finished %}
+                  <span class="status-badge status-completed">
+                    {{ "vítěz: " ~ match.entry1.short_label if match.winner_entry_id == match.entry1_id else "vítěz: " ~ match.entry2.short_label }}
+                  </span>
+                {% elif match.started %}
+                  probíhá
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              {% if editable %}
+                <td>
+                  {% if not match.is_finished and tournament.can_be_scored_by(current_user) %}
+                    <a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat</a>
+                  {% elif match.is_finished and current_user.is_admin %}
+                    <form class="inline" method="post"
+                          action="{{ url_for('tournaments.reset_match_result_route', tournament_id=tournament.id, match_id=match.id) }}"
+                          onsubmit="return confirm('Zrušit zapsaný výsledek tohoto zápasu? Bude ho pak potřeba znovu odehrát.');">
+                      {{ csrf_field() }}
+                      <button class="btn btn-small btn-danger" type="submit">Opravit výsledek</button>
+                    </form>
+                  {% endif %}
+                </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>Žádné zápasy.</p>
+    {% endif %}
+  {% endfor %}
+</div>

@@ -197,6 +197,13 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   margin-bottom: 0.2rem;
 }
 
+.match-court, .court-label {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+
 .match-player {
   display: flex;
   justify-content: space-between;

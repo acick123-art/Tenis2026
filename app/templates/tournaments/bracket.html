@@ -25,6 +25,7 @@
           {% for match in section.rounds.get(round_number, []) %}
             <div class="match-card">
               {% if match.rank_label %}<div class="match-rank-label">{{ match.rank_label }}</div>{% endif %}
+              {% if match.court %}<div class="match-court">{{ match.court.name }}</div>{% endif %}
               <div class="match-player {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
                 <span>{{ match.entry1.short_label if match.entry1 else "—" }}</span>
                 {% if match.live_score %}<span class="row-score row-score-live">{{ match.live_score[0] }}</span>{% endif %}
@@ -57,6 +58,12 @@
       {% endfor %}
     </div>
   {% endfor %}
+
+  {% if tournament.has_group_stage %}
+    <h2>Skupinová fáze (dohráno)</h2>
+    {% set editable = false %}
+    {% include "tournaments/_groups_summary.html" with context %}
+  {% endif %}
 
   {% include "tournaments/_referees_card.html" %}
 

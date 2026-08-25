@@ -54,6 +54,12 @@ def test_generate_bracket_from_groups_via_http(admin_client, app):
     bracket_view = client.get(f"/tournaments/{tournament.id}")
     assert bracket_view.status_code == 200
     assert "Finále".encode() in bracket_view.data
+    # the group-stage summary (standings + schedule) is still shown, read-only
+    assert "Pořadí ve skupinách".encode() in bracket_view.data
+    assert "Rozpis postupně".encode() in bracket_view.data
+    assert "Rozpis podle kurtů".encode() in bracket_view.data
+    assert "Opravit výsledek".encode() not in bracket_view.data
+    assert ">Skórovat<".encode() not in bracket_view.data
 
 
 def test_generate_bracket_from_groups_with_per_group_split_makes_a_plate_bracket(admin_client, app):

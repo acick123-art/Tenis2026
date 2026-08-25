@@ -62,6 +62,47 @@ def generate_seeding(size):
     return seeds
 
 
+def _assign_bracket_courts(tournament, matches, pinned_courts=None):
+    """Give every match in one bracket build a court (see
+    Tournament.courts), balancing load since later rounds' entries aren't
+    known yet at build time - unlike the group stage, where the whole
+    schedule is known upfront and courts can be picked with entry-level
+    care (avoiding repeats, resting a team - see round_robin.py). Here we
+    can only spread matches evenly by count, round by round.
+
+    `pinned_courts` maps specific matches to a fixed court index (0 = the
+    tournament's first court by name, 1 = its second, ...), overriding the
+    even distribution for them - used to always put the final on the
+    first court and the 3rd-place match on the second, regardless of load.
+    Does nothing if the tournament has no courts configured at all.
+    """
+    courts = sorted(tournament.courts, key=lambda c: c.name)
+    if not courts:
+        return
+    pinned_courts = pinned_courts or {}
+
+    # greedily give each remaining match to whichever court currently has
+    # the fewest matches so far (counting the pins), rather than a blind
+    # round-robin, so a pinned court doesn't end up over its fair share
+    load = {court.id: 0 for court in courts}
+    for match, court_index in pinned_courts.items():
+        court = courts[min(court_index, len(courts) - 1)]
+        match.court_id = court.id
+        load[court.id] += 1
+
+    remaining = [m for m in matches if m not in pinned_courts]
+    remaining.sort(key=lambda m: (m.round, m.slot))
+    for match in remaining:
+        court = min(courts, key=lambda c: load[c.id])
+        match.court_id = court.id
+        load[court.id] += 1
+
+    for court in courts:
+        court_matches = sorted((m for m in matches if m.court_id == court.id), key=lambda m: (m.round, m.slot))
+        for order, match in enumerate(court_matches, start=1):
+            match.order_in_court = order
+
+
 def build_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN):
     """Create all Match rows for one of a tournament's brackets, given
     entries ordered by seed (best first). A tournament can have this called
@@ -101,14 +142,24 @@ def build_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN):
             round1_matches.append(match)
         db.session.add_all(round1_matches)
 
+        later_matches = []
         for r in range(2, total_rounds + 1):
             count = size // (2 ** r)
-            db.session.add_all(
+            later_matches.extend(
                 Match(tournament=tournament, round=r, slot=slot, bracket_type=bracket_type)
                 for slot in range(count)
             )
+        db.session.add_all(later_matches)
 
     db.session.flush()
+
+    all_matches = round1_matches + later_matches
+    pinned_courts = {}
+    if bracket_type == Match.BRACKET_MAIN:
+        final_match = next((m for m in all_matches if m.round == total_rounds), None)
+        if final_match is not None:
+            pinned_courts[final_match] = 0
+    _assign_bracket_courts(tournament, all_matches, pinned_courts)
 
     for match in round1_matches:
         if match.is_bye:
@@ -251,6 +302,20 @@ def build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN, r
     slot_counter = itertools.count()
     with db.session.no_autoflush:
         _build_ranked_tier(tournament, padded_entries, bracket_type, 1, rank_offset, slot_counter)
+
+    db.session.flush()
+    all_matches = [
+        m for m in tournament.matches if m.phase == Match.PHASE_BRACKET and m.bracket_type == bracket_type
+    ]
+    pinned_courts = {}
+    if bracket_type == Match.BRACKET_MAIN:
+        final_match = next((m for m in all_matches if m.rank_range_low == 1 and m.is_placement_leaf), None)
+        third_place_match = next((m for m in all_matches if m.rank_range_low == 3 and m.is_placement_leaf), None)
+        if final_match is not None:
+            pinned_courts[final_match] = 0
+        if third_place_match is not None:
+            pinned_courts[third_place_match] = 1
+    _assign_bracket_courts(tournament, all_matches, pinned_courts)
 
 
 def _fill_ranked_slot(tournament, target, entry_id, fills_entry1):

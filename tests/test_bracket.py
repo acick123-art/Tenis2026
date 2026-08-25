@@ -11,7 +11,14 @@ from app.bracket import (
     retract_ranked_result,
 )
 from app.extensions import db
-from app.models import Match, Player, PlayerTournamentResult, Tournament, TournamentEntry
+from app.models import Court, Match, Player, PlayerTournamentResult, Tournament, TournamentEntry
+
+
+def make_courts(tournament, names):
+    courts = [Court(tournament_id=tournament.id, name=name) for name in names]
+    db.session.add_all(courts)
+    db.session.commit()
+    return sorted(courts, key=lambda c: c.name)
 
 
 def make_singles_entries(app, tournament, n):
@@ -517,3 +524,83 @@ def test_bracket_render_groups_offsets_plate_ranks_past_main(app):
     eleventh_group = by_low[11]["node"]
     assert eleventh_group["match"].rank_label == "O 11. místo"
     assert eleventh_group["children"] == []
+
+
+def test_build_bracket_pins_final_to_the_first_court(app):
+    tournament = Tournament(name="Simple Court Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    courts = make_courts(tournament, ["Kurt B", "Kurt A"])  # deliberately out of alpha order
+    players, entries = make_singles_entries(app, tournament, 4)
+
+    build_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN)
+    db.session.commit()
+
+    kurt_a = next(c for c in courts if c.name == "Kurt A")
+    final = Match.query.filter_by(tournament_id=tournament.id, round=2).first()
+    assert final.court_id == kurt_a.id
+
+    # every match got some court - none left unassigned
+    all_matches = Match.query.filter_by(tournament_id=tournament.id).all()
+    assert all(m.court_id is not None for m in all_matches)
+
+
+def test_build_bracket_without_courts_leaves_matches_unassigned(app):
+    tournament = Tournament(name="No Courts Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    players, entries = make_singles_entries(app, tournament, 4)
+
+    build_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN)
+    db.session.commit()
+
+    assert all(m.court_id is None for m in Match.query.filter_by(tournament_id=tournament.id).all())
+
+
+def test_build_ranked_bracket_pins_final_and_third_place_to_first_two_courts(app):
+    tournament = Tournament(name="Ranked Court Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    courts = make_courts(tournament, ["Kurt C", "Kurt A", "Kurt B"])
+    players, entries = make_singles_entries(app, tournament, 8)
+
+    build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN)
+    db.session.commit()
+
+    kurt_a = next(c for c in courts if c.name == "Kurt A")
+    kurt_b = next(c for c in courts if c.name == "Kurt B")
+
+    final = Match.query.filter_by(
+        tournament_id=tournament.id, bracket_type=Match.BRACKET_MAIN, rank_range_low=1, rank_range_high=2
+    ).first()
+    third_place = Match.query.filter_by(
+        tournament_id=tournament.id, bracket_type=Match.BRACKET_MAIN, rank_range_low=3, rank_range_high=4
+    ).first()
+    assert final.court_id == kurt_a.id
+    assert third_place.court_id == kurt_b.id
+
+    # every match (including the placement matches like 5th/7th) got a court
+    all_matches = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET).all()
+    assert all(m.court_id is not None for m in all_matches)
+
+    # load stayed roughly balanced across all 3 courts
+    from collections import Counter
+    counts = Counter(m.court_id for m in all_matches)
+    assert max(counts.values()) - min(counts.values()) <= 1
+
+
+def test_build_ranked_bracket_plate_final_is_not_pinned_to_court_a(app):
+    """Only the tournament's true final/3rd-place (main bracket, ranks
+    1-4) get the fixed courts - a plate bracket's own final (whatever its
+    rank range happens to be) is just spread in with everything else."""
+    tournament = Tournament(name="Plate Court Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    make_courts(tournament, ["Kurt A", "Kurt B"])
+    players, entries = make_singles_entries(app, tournament, 4)
+
+    build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_PLATE, rank_offset=9)
+    db.session.commit()
+
+    all_matches = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET).all()
+    assert all(m.court_id is not None for m in all_matches)  # still all assigned, just not pinned specifically

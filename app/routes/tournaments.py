@@ -59,6 +59,8 @@ def new_tournament():
 def _group_stage_context(tournament):
     matches_by_court = {}
     for match in tournament.matches:
+        if match.phase != Match.PHASE_GROUP:
+            continue
         matches_by_court.setdefault(match.court_id, []).append(match)
     for matches in matches_by_court.values():
         matches.sort(key=lambda m: m.order_in_court)
@@ -157,9 +159,10 @@ def show_tournament(tournament_id):
             **_group_stage_context(tournament),
         )
 
+    group_stage_summary = _group_stage_context(tournament) if tournament.has_group_stage else {}
     return render_template(
         "tournaments/bracket.html", tournament=tournament, available_referees=available_referees,
-        **_bracket_context(tournament),
+        **_bracket_context(tournament), **group_stage_summary,
     )
 
 
