@@ -2,7 +2,7 @@
 {% block title %}Skóre — {{ tournament.name }}{% endblock %}
 {% block content %}
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <h1>{{ match.entry1.display_name }} vs. {{ match.entry2.display_name }}</h1>
+  <h1>{{ match.entry1.short_label }} vs. {{ match.entry2.short_label }}</h1>
   <p>
     <span class="format-badge">{{ "Skupina " + match.group.name if match.group else "Kolo " ~ match.round }}</span>
     · na {{ tournament.points_to_win }} bodů, rozdíl {{ tournament.win_margin }}{% if tournament.tiebreak_enabled %}, tiebreak na {{ tournament.points_to_win }}:{{ tournament.points_to_win }}{% endif %}
@@ -13,13 +13,13 @@
 
   <div class="score-board">
     <div class="score-side">
-      <h2>{{ match.entry1.display_name }}</h2>
+      <h2>{{ match.entry1.short_label }}</h2>
       <div class="score-sets" id="sets-entry1"></div>
       <div class="score-live" id="live-entry1">–</div>
       <button class="btn btn-score" id="point-entry1" data-entry-id="{{ match.entry1_id }}" disabled>+1 bod</button>
     </div>
     <div class="score-side">
-      <h2>{{ match.entry2.display_name }}</h2>
+      <h2>{{ match.entry2.short_label }}</h2>
       <div class="score-sets" id="sets-entry2"></div>
       <div class="score-live" id="live-entry2">–</div>
       <button class="btn btn-score" id="point-entry2" data-entry-id="{{ match.entry2_id }}" disabled>+1 bod</button>

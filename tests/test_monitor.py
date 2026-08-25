@@ -47,6 +47,42 @@ def test_monitor_shows_group_standings(admin_client, app):
     assert b"join_tournament" in resp.data
 
 
+def test_monitor_bracket_shows_team_name_only_and_live_score(admin_client, app):
+    client = admin_client
+    client.post("/tournaments/new", data={"name": "TeamNameCup", "event_date": "", "format": "doubles"})
+    tournament = Tournament.query.filter_by(name="TeamNameCup").first()
+
+    for name in ["A1", "A2", "B1", "B2"]:
+        client.post("/players/new", data={"name": name, "email": ""})
+    players = {p.name: p for p in Player.query.all()}
+    client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["A1"].id, "partner_id": players["A2"].id, "team_name": "Raketa"},
+    )
+    client.post(
+        f"/tournaments/{tournament.id}/entries",
+        data={"player_id": players["B1"].id, "partner_id": players["B2"].id, "team_name": "Blesk"},
+    )
+    assign_referee(tournament.id)
+    client.post(f"/tournaments/{tournament.id}/generate")
+
+    match = Match.query.filter_by(tournament_id=tournament.id).first()
+    client.post(f"/tournaments/{tournament.id}/matches/{match.id}/start")
+    client.post(f"/tournaments/{tournament.id}/matches/{match.id}/point", data={"entry_id": match.entry1_id})
+    client.post(f"/tournaments/{tournament.id}/matches/{match.id}/point", data={"entry_id": match.entry1_id})
+    client.post(f"/tournaments/{tournament.id}/matches/{match.id}/point", data={"entry_id": match.entry2_id})
+
+    resp = client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert "Raketa".encode() in resp.data
+    assert "Blesk".encode() in resp.data
+    # just the team name - not "Raketa (A1 / A2)"
+    assert "A1".encode() not in resp.data
+    assert "A2".encode() not in resp.data
+    assert "2:1".encode() in resp.data
+    assert "živě".encode() in resp.data
+
+
 def test_monitor_shows_bracket(admin_client, app):
     client = admin_client
     client.post("/tournaments/new", data={"name": "MonitorBracket", "event_date": "", "format": "singles"})

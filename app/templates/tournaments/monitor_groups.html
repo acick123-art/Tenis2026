@@ -21,7 +21,7 @@
                 {% for row in standings %}
                   <tr {% if row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
                     <td>{{ row.rank }}</td>
-                    <td>{{ row.entry.display_name }}</td>
+                    <td>{{ row.entry.short_label }}</td>
                     <td>{{ row.wins }}</td>
                     <td>{{ row.losses }}</td>
                     <td>{{ row.points_won }}:{{ row.points_lost }}</td>
@@ -96,7 +96,12 @@
         <h3>{{ court.name }}</h3>
         {% if live %}
           {% for match in live %}
-            <p>{{ match.entry1.display_name }} vs. {{ match.entry2.display_name }} ({{ match.group.name }})</p>
+            <p>
+              {{ match.entry1.short_label }} vs. {{ match.entry2.short_label }} ({{ match.group.name }})
+              {% if match.live_score %}
+                <span class="score-inprogress">{{ match.live_score[0] }}:{{ match.live_score[1] }}</span>
+              {% endif %}
+            </p>
           {% endfor %}
         {% else %}
           <p>—</p>

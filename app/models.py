@@ -386,6 +386,19 @@ class Match(db.Model):
         return self.winner_entry_id is not None
 
     @property
+    def live_score(self):
+        """(entry1_points, entry2_points) for the set currently being played,
+        or None if this match isn't live right now (not started yet, or
+        already finished) - for read-only display (monitor/bracket pages)
+        of a match's in-progress score, not for scoring logic itself."""
+        if not self.started or self.is_finished:
+            return None
+        set_number = len(self.sets) + 1
+        entry1_points = sum(1 for p in self.points if p.set_number == set_number and p.entry_id == self.entry1_id)
+        entry2_points = sum(1 for p in self.points if p.set_number == set_number and p.entry_id == self.entry2_id)
+        return entry1_points, entry2_points
+
+    @property
     def is_ranked(self):
         """True for a match that's part of a fully ranked (placement) bracket."""
         return self.rank_range_low is not None

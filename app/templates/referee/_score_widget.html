@@ -6,7 +6,7 @@
             data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
             id="start-match-{{ match.id }}">
       Zahájit zápas
-      <span class="btn-start-sub">{{ match.entry1.display_name }} vs. {{ match.entry2.display_name }}</span>
+      <span class="btn-start-sub">{{ match.entry1.short_label }} vs. {{ match.entry2.short_label }}</span>
     </button>
   </div>
 
@@ -14,7 +14,7 @@
     <div class="card next-up-card" id="next-up-{{ match.id }}" {% if match.started %}hidden{% endif %}>
       <p class="next-up-label">Připravte se, jste další na řadě</p>
       <p class="next-up-line">
-        <strong>{{ entry.next.entry1.display_name }}</strong> vs. <strong>{{ entry.next.entry2.display_name }}</strong>
+        <strong>{{ entry.next.entry1.short_label }}</strong> vs. <strong>{{ entry.next.entry2.short_label }}</strong>
       </p>
     </div>
   {% endif %}
@@ -22,7 +22,7 @@
   <div class="score-live-wrap" id="live-wrap-{{ match.id }}" {% if not match.started %}hidden{% endif %}>
     <div class="score-board">
       <div class="score-side">
-        <h3>{{ match.entry1.display_name }}</h3>
+        <h3>{{ match.entry1.short_label }}</h3>
         <div class="score-sets" id="sets-entry1-{{ match.id }}"></div>
         <div class="score-live" id="live-entry1-{{ match.id }}">–</div>
         <div class="score-buttons">
@@ -35,7 +35,7 @@
         </div>
       </div>
       <div class="score-side">
-        <h3>{{ match.entry2.display_name }}</h3>
+        <h3>{{ match.entry2.short_label }}</h3>
         <div class="score-sets" id="sets-entry2-{{ match.id }}"></div>
         <div class="score-live" id="live-entry2-{{ match.id }}">–</div>
         <div class="score-buttons">

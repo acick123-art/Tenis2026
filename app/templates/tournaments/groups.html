@@ -25,7 +25,7 @@
           {% for row in standings %}
             <tr {% if row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
               <td>{{ row.rank }}</td>
-              <td>{{ row.entry.display_name }}</td>
+              <td>{{ row.entry.short_label }}</td>
               <td>{{ row.matches_played }}</td>
               <td>{{ row.wins }}</td>
               <td>{{ row.losses }}</td>
@@ -50,11 +50,11 @@
             <td>{{ match.court.name if match.court else "—" }}</td>
             <td>{{ match.group.name }}</td>
             <td>{{ match.round }}</td>
-            <td>{{ match.entry1.display_name }} vs. {{ match.entry2.display_name }}</td>
+            <td>{{ match.entry1.short_label }} vs. {{ match.entry2.short_label }}</td>
             <td>
               {% if match.is_finished %}
                 <span class="status-badge status-completed">
-                  {{ "vítěz: " ~ match.entry1.display_name if match.winner_entry_id == match.entry1_id else "vítěz: " ~ match.entry2.display_name }}
+                  {{ "vítěz: " ~ match.entry1.short_label if match.winner_entry_id == match.entry1_id else "vítěz: " ~ match.entry2.short_label }}
                 </span>
               {% elif match.started %}
                 probíhá
@@ -94,11 +94,11 @@
                 <td>{{ match.order_in_court }}</td>
                 <td>{{ match.group.name }}</td>
                 <td>{{ match.round }}</td>
-                <td>{{ match.entry1.display_name }} vs. {{ match.entry2.display_name }}</td>
+                <td>{{ match.entry1.short_label }} vs. {{ match.entry2.short_label }}</td>
                 <td>
                   {% if match.is_finished %}
                     <span class="status-badge status-completed">
-                      {{ "vítěz: " ~ match.entry1.display_name if match.winner_entry_id == match.entry1_id else "vítěz: " ~ match.entry2.display_name }}
+                      {{ "vítěz: " ~ match.entry1.short_label if match.winner_entry_id == match.entry1_id else "vítěz: " ~ match.entry2.short_label }}
                     </span>
                   {% elif match.started %}
                     probíhá

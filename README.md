@@ -87,7 +87,14 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   turnaje (na kolik bodů, rozdíl, tiebreak, počet setů), s okamžitým
   přenosem přes WebSockety (Flask-SocketIO) všem, kdo se na zápas dívají,
   a možností vrátit poslední bod (i napříč hranicí setu nebo postupu
-  v pavouku).
+  v pavouku). Rozehraný, ještě nedokončený zápas (v aktuálně hrané sadě)
+  ukazuje živé skóre i v pavouku a v rozpisu skupin, ne jen v křížové
+  tabulce - označené jako „živě" a odlišenou barvou, dokud se sada
+  nedohraje. Všude, kde se zobrazuje soupeř (pavouk, tabulky, rozpis,
+  skórovací stránka), se u čtyřhry s vlastním názvem týmu ukazuje jen ten
+  název (ne "Název týmu (Hráč 1 / Hráč 2)") - jména hráčů zůstávají vidět
+  jen na stránce se seznamem přihlášek, kde se admin/editor stará o
+  přiřazení hráčů k týmům.
 - **Oprava výsledku (jen admin)** – u už dohraného zápasu (skupina i
   pavouk) admin může tlačítkem „Opravit výsledek“ zrušit zapsaný výsledek
   úplně (pro spor nebo omyl rozhodčího) a zápas se dá znovu odehrát od

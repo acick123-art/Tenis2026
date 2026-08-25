@@ -96,6 +96,35 @@ def test_start_match_rejects_double_booking(app):
         start_match(match)
 
 
+def test_live_score_is_none_before_the_match_starts(app):
+    tournament, entries, match = make_group_match(app)
+    assert match.live_score is None
+
+
+def test_live_score_reflects_points_in_the_current_unfinished_set(app):
+    tournament, entries, match = make_group_match(app)
+    start_match(match)
+    db.session.commit()
+    add_point(match, match.entry1_id)
+    add_point(match, match.entry1_id)
+    add_point(match, match.entry2_id)
+    db.session.commit()
+
+    assert match.live_score == (2, 1)
+
+
+def test_live_score_is_none_once_the_match_is_finished(app):
+    tournament, entries, match = make_group_match(app, best_of_sets=1)
+    start_match(match)
+    db.session.commit()
+    for _ in range(6):
+        add_point(match, match.entry1_id)
+    db.session.commit()
+
+    assert match.is_finished
+    assert match.live_score is None
+
+
 def test_add_point_requires_started_match(app):
     tournament, entries, match = make_group_match(app)
     with pytest.raises(ScoringError):
