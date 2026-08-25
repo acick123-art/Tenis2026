@@ -226,7 +226,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
    connector - see monitor_bracket.html's bracket_tree_node macro. */
 .bracket-tree-wrap {
   overflow-x: auto;
-  margin-bottom: 1.25rem;
+  margin-bottom: 2rem;
   padding: 0.25rem;
 }
 
@@ -235,6 +235,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   flex-wrap: wrap;
   gap: 1.5rem 2.5rem;
   align-items: flex-start;
+  margin-top: 0.5rem;
 }
 
 /* The final's own box, plus the placement decided right after it (e.g.

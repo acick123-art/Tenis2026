@@ -76,23 +76,30 @@
         {% for section in bracket_sections %}
           {% if section.ranked %}
             <h2>{{ section.monitor_label }}</h2>
-            {# render_groups is sorted by rank_range_low ascending, so index 1
-               (if present) is always the placement decided right after this
-               section's own final - "O 3. místo" next to "Finále", "O 11.
-               místo" next to "O 9. místo" for a 4-entry small bracket, etc.
-               Rendering it as the final node's `extra` box stacks it right
-               under the final regardless of how tall the rest of the tree
-               is, instead of down with the rest of the consolation brackets. #}
-            <div class="bracket-tree-wrap">
-              {{ bracket_tree_node(
-                section.render_groups[0].node,
-                extra=(section.render_groups[1].node if section.render_groups|length > 1 else None)
-              ) }}
-            </div>
-            {% if section.render_groups|length > 2 %}
+            {# render_groups is sorted by rank_range_low ascending, and comes
+               in pairs at every tier: a tree rooted at a "leaf" match plus
+               the very next rank_range_low, which is always the placement
+               decided right after it from the same underlying matches - e.g.
+               "O 3. místo" right after "Finále", then "O 7. místo" right
+               after "O 5. místo", and so on. batch(2) groups the sorted list
+               into exactly those pairs; rendering the second one as the
+               first's `extra` box stacks it tightly under it regardless of
+               how tall the earlier rounds are. #}
+            {% set paired_groups = section.render_groups|batch(2)|list %}
+            {% if paired_groups %}
+              <div class="bracket-tree-wrap">
+                {{ bracket_tree_node(
+                  paired_groups[0][0].node,
+                  extra=(paired_groups[0][1].node if paired_groups[0]|length > 1 else None)
+                ) }}
+              </div>
+            {% endif %}
+            {% if paired_groups|length > 1 %}
               <div class="bracket-groups-row">
-                {% for group in section.render_groups[2:] %}
-                  <div class="bracket-tree-wrap">{{ bracket_tree_node(group.node) }}</div>
+                {% for pair in paired_groups[1:] %}
+                  <div class="bracket-tree-wrap">
+                    {{ bracket_tree_node(pair[0].node, extra=(pair[1].node if pair|length > 1 else None)) }}
+                  </div>
                 {% endfor %}
               </div>
             {% endif %}
