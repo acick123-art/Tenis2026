@@ -7,6 +7,7 @@
     <span class="format-badge">{{ "Čtyřhra" if tournament.is_doubles else "Dvouhra" }}</span>
     · {{ tournament.event_date }}
     · <a href="{{ url_for('tournaments.monitor', tournament_id=tournament.id) }}">Veřejný monitor</a>
+    · <a href="{{ url_for('tournaments.monitor_settings', tournament_id=tournament.id) }}">Nastavení monitoru</a>
   </p>
 
   {% for section in bracket_sections %}
