@@ -124,12 +124,13 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   u čtyřhry dostávají stejné body oba hráči týmu.
 - **Veřejný monitor** – bez horní lišty, škáluje pro portrátové obrazovky
   (1080×1920 a odpovídající 4K/8K), aktualizuje se živě přes WebSockety.
-  Na skupinové fázi lze v „Nastavení monitoru“ (dostupné ze stránky
-  turnaje pro adminy/editory) zvlášť zapnout/vypnout tabulku pořadí a
-  klasickou křížovou tabulku (kdo s kým a jak hrál) a nastavit, jak dlouho
-  se má každá z nich zobrazovat. Když jsou zapnuté obě, monitor mezi nimi
-  automaticky střídá; když je zapnutá jen jedna, zůstává zobrazená natrvalo
-  bez překlápění. Pořadí řádků i sloupců v křížové tabulce je pevné podle
+  V „Nastavení monitoru“ (dostupné ze stránky turnaje pro adminy/editory)
+  lze zvlášť zapnout/vypnout tabulku pořadí, klasickou křížovou tabulku
+  (kdo s kým a jak hrál) a – jakmile je vygenerovaný – i pavouk, a pro
+  každou z nich nastavit, jak dlouho se má zobrazovat. Když je zapnuté víc
+  než jedno z nich, monitor mezi nimi automaticky střídá po nastavené době;
+  když zůstane zapnuté jen jedno, zůstává zobrazené natrvalo bez
+  překlápění. Pořadí řádků i sloupců v křížové tabulce je pevné podle
   toho, jak týmy do skupiny poprvé přibyly, a dál se s výsledky nepřehazuje
   – přehazuje se jen hodnota ve sloupci „Pořadí“. Díky tomu zůstává vždycky
   jasné, který řádek/sloupec patří kterému týmu, i když se pořadí ve

@@ -1,5 +1,5 @@
 from app.extensions import db
-from app.models import Group, Match, Player, Tournament, User
+from app.models import Group, Match, MatchSet, Player, Tournament, User
 from conftest import assign_referee
 
 
@@ -78,6 +78,7 @@ def test_admin_can_enable_both_and_set_durations(admin_client, app):
             "monitor_show_crosstable": "on",
             "monitor_standings_seconds": "5",
             "monitor_crosstable_seconds": "12",
+            "monitor_bracket_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -106,6 +107,7 @@ def test_crosstable_only_shows_statically_without_flipping(admin_client, app):
             "monitor_show_crosstable": "on",
             "monitor_standings_seconds": "8",
             "monitor_crosstable_seconds": "8",
+            "monitor_bracket_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -131,6 +133,7 @@ def test_standings_only_is_the_explicit_choice_too(admin_client, app):
             "monitor_show_standings": "on",
             "monitor_standings_seconds": "8",
             "monitor_crosstable_seconds": "8",
+            "monitor_bracket_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -173,3 +176,70 @@ def test_monitor_settings_rejects_out_of_range_duration(admin_client, app):
     assert "2\xe2\x80\x93300".encode() in resp.data or "musí být".encode() in resp.data
     db.session.refresh(tournament)
     assert tournament.monitor_show_crosstable is False  # unchanged, save was rejected
+
+
+def make_bracket_from_groups_tournament(client, name="Bracket Rotation Cup"):
+    client.post("/tournaments/new", data={"name": name, "event_date": "", "format": "singles"})
+    tournament = Tournament.query.filter_by(name=name).first()
+
+    names = [f"P{i}" for i in range(4)]
+    for player_name in names:
+        client.post("/players/new", data={"name": player_name, "email": ""})
+    players = {p.name: p for p in Player.query.all()}
+
+    client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Kurt A"})
+    client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Skupina A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for player_name in names:
+        client.post(
+            f"/tournaments/{tournament.id}/entries",
+            data={"player_id": players[player_name].id, "group_id": group.id},
+        )
+    assign_referee(tournament.id)
+    client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    for match in Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP).all():
+        db.session.add(MatchSet(match_id=match.id, set_number=1, entry1_points=6, entry2_points=2, winner_entry_id=match.entry1_id))
+        match.winner_entry_id = match.entry1_id
+    db.session.commit()
+
+    client.post(f"/tournaments/{tournament.id}/bracket/from-groups", data={"main_per_group": "2"})
+    db.session.refresh(tournament)
+    return tournament
+
+
+def test_bracket_joins_the_monitor_rotation_alongside_group_slides(admin_client, app):
+    tournament = make_bracket_from_groups_tournament(admin_client)
+
+    # Defaults: standings on, crosstable off, bracket on - so two slides
+    # should rotate together once a bracket exists.
+    resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert b'data-slide="standings"' in resp.data
+    assert b'data-slide="bracket"' in resp.data
+    assert b'data-slide="crosstable"' not in resp.data
+    assert b"hidden" in resp.data  # exactly one of the two slides starts hidden
+    assert b"bracket: 8 * 1000" in resp.data
+
+
+def test_disabling_bracket_slide_leaves_it_out_of_the_monitor(admin_client, app):
+    tournament = make_bracket_from_groups_tournament(admin_client)
+
+    resp = admin_client.post(
+        f"/tournaments/{tournament.id}/monitor-settings",
+        data={
+            "monitor_show_standings": "on",
+            "monitor_standings_seconds": "8",
+            "monitor_crosstable_seconds": "8",
+            "monitor_bracket_seconds": "8",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    db.session.refresh(tournament)
+    assert tournament.monitor_show_bracket is False
+
+    monitor_resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
+    assert monitor_resp.status_code == 200
+    assert b'data-slide="bracket"' not in monitor_resp.data
+    assert b"hidden" not in monitor_resp.data  # only the standings slide is left - nothing to hide

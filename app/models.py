@@ -127,6 +127,13 @@ class Tournament(db.Model):
     monitor_standings_seconds = db.Column(db.Integer, nullable=False, default=8)
     monitor_crosstable_seconds = db.Column(db.Integer, nullable=False, default=8)
 
+    # Once a bracket exists, the group-stage views above can keep rotating
+    # alongside it (their tables/results don't disappear - see
+    # tournaments.bracket.html) - this third toggle adds the bracket
+    # itself as a rotation candidate on the monitor.
+    monitor_show_bracket = db.Column(db.Boolean, nullable=False, default=True)
+    monitor_bracket_seconds = db.Column(db.Integer, nullable=False, default=8)
+
     entries = db.relationship(
         "TournamentEntry", back_populates="tournament", cascade="all, delete-orphan",
         order_by="TournamentEntry.seed",
