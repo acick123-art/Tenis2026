@@ -237,16 +237,16 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   align-items: flex-start;
 }
 
-/* The placement decided right after the final (e.g. "O 3. místo") sits
-   beside it rather than down with the rest of the consolation brackets -
-   centering it against the whole final tree's height lands it roughly at
-   the final's own vertical position, since the final sits at the vertical
-   midpoint of a symmetric bracket. */
-.bracket-tree-primary-row {
+/* The final's own box, plus the placement decided right after it (e.g.
+   "O 3. místo", passed as bracket_tree_node's `extra`) stacked tightly
+   underneath - see the macro in monitor_bracket.html. Keeping these two
+   in one small flex column, as siblings of the tree's actual connector
+   structure, is what puts the second box right under the final instead
+   of under the whole (much taller) tree of earlier rounds. */
+.bracket-match-col {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.5rem;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
 .bracket-node { display: flex; align-items: center; }
