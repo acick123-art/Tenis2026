@@ -258,6 +258,7 @@ def test_dashboard_hides_score_board_before_match_is_started(admin_client, app):
 
 def test_dashboard_shows_ready_bracket_match(admin_client, app):
     tournament = create_tournament(admin_client)
+    admin_client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Kurt A"})
     for name in ["X", "Y"]:
         create_player(admin_client, name)
     players = {p.name: p for p in Player.query.all()}
@@ -274,6 +275,9 @@ def test_dashboard_shows_ready_bracket_match(admin_client, app):
     assert resp.status_code == 200
     assert "pavouk".encode() in resp.data
     assert b'data-action="start"' in resp.data
+    # The referee needs to know which court the bracket match is on, same as
+    # for a group-stage match - not shown at all before this was fixed.
+    assert b"Kurt A" in resp.data
 
 
 def test_dashboard_hides_tournaments_referee_is_not_assigned_to(admin_client, app):

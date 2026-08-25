@@ -20,7 +20,7 @@
       {% for entry in bracket_entries %}
         <button class="btn referee-tab-btn {{ '' if (not court_entries and loop.first) else 'btn-secondary' }}" type="button"
                 data-tab-target="tab-bracket-{{ entry.current.id }}">
-          {{ entry.tournament.name }} · pavouk
+          {% if entry.current.court %}{{ entry.current.court.name }} · {% endif %}{{ entry.tournament.name }} · pavouk
         </button>
       {% endfor %}
     </div>
@@ -35,7 +35,10 @@
     {% for entry in bracket_entries %}
       <div class="card referee-tab-panel" id="tab-bracket-{{ entry.current.id }}"
            {% if court_entries or not loop.first %}hidden{% endif %}>
-        <h2>{{ entry.tournament.name }} <span class="format-badge">Pavouk</span></h2>
+        <h2>
+          {{ entry.current.court.name if entry.current.court else entry.tournament.name }}
+          <span class="format-badge">{{ entry.tournament.name }} · Pavouk</span>
+        </h2>
         {% include "referee/_score_widget.html" %}
       </div>
     {% endfor %}
