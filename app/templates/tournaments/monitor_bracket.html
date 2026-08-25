@@ -13,7 +13,6 @@
       {% if match.is_placement_leaf %}
         <div class="rank-label">{{ match.rank_label }}</div>
       {% endif %}
-      {% if match.court %}<div class="court-label">{{ match.court.name }}</div>{% endif %}
       <div class="row {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
         <span>{{ match.entry1.short_label if match.entry1 else "—" }}</span>
         {% if match.live_score %}
@@ -81,7 +80,6 @@
                   </h3>
                   {% for match in section.rounds.get(round_number, []) %}
                     <div class="match-card">
-                      {% if match.court %}<div class="match-court">{{ match.court.name }}</div>{% endif %}
                       <div class="match-player {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
                         <span>{{ match.entry1.short_label if match.entry1 else "—" }}</span>
                         {% if match.live_score %}
