@@ -381,12 +381,17 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   border: 1px solid var(--border);
 }
 
-.crosstable th:first-child, .crosstable td:first-child {
-  width: 14%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* The team name is what matters most here - give it most of the room and
+   let the Skóre/Body/Pořadí columns (short, fixed-format content that never
+   needs more than a few characters) and the per-team score cells make do
+   with whatever's left over. */
+.crosstable th:first-child, .crosstable td:first-child { width: 26%; }
+.crosstable th.crosstable-extra-col, .crosstable td.crosstable-extra-col {
+  width: 9%;
+  padding-left: 0.2rem;
+  padding-right: 0.2rem;
 }
-.crosstable-extra-col { width: 12%; }
+.crosstable thead th.crosstable-extra-col { font-size: 0.85em; }
 
 /*
  * `aspect-ratio` doesn't take effect on <td> - its size comes from the
@@ -450,26 +455,15 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
  * above), evenly, instead of each needing its own team-name-sized column.
  */
 .crosstable-col-head {
-  height: 6.5em;
+  height: 6em;
   padding: 0.4rem 0.1rem;
 }
 
-/* Longer team names (e.g. "VINUM INFERNUM") would otherwise stretch this
-   row well past a normal name's height once rotated, since `height` above
-   is only a minimum - clipping the label to a fixed max-height (with an
-   ellipsis) keeps every column header the same size regardless of name
-   length. `max-height` is the physical property to constrain here because
-   writing-mode below maps it to the rotated text's inline size (how much
-   of the vertical line renders) - `max-width` would constrain the wrong
-   (block/horizontal) axis instead. */
 .crosstable-col-head span {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   white-space: nowrap;
   display: inline-block;
-  max-height: 6em;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .score-inprogress { color: var(--error); font-weight: 700; }
