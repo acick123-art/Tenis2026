@@ -38,12 +38,11 @@
     {% for group in groups %}
       {% set crosstable = crosstables_by_group.get(group.id) %}
       {% if crosstable and crosstable.entries %}
-        <h3>{{ group.name }}</h3>
         <div class="crosstable-wrap">
           <table class="crosstable">
             <thead>
               <tr>
-                <th></th>
+                <th>{{ group.name }}</th>
                 {% for entry in crosstable.entries %}
                   <th class="crosstable-col-head"><span>{{ entry.short_label }}</span></th>
                 {% endfor %}

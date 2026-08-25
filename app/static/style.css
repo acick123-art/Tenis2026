@@ -381,7 +381,11 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   border: 1px solid var(--border);
 }
 
-.crosstable th:first-child, .crosstable td:first-child { width: 14%; }
+.crosstable th:first-child, .crosstable td:first-child {
+  width: 14%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .crosstable-extra-col { width: 12%; }
 
 /*
@@ -446,15 +450,26 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
  * above), evenly, instead of each needing its own team-name-sized column.
  */
 .crosstable-col-head {
-  height: 6em;
+  height: 6.5em;
   padding: 0.4rem 0.1rem;
 }
 
+/* Longer team names (e.g. "VINUM INFERNUM") would otherwise stretch this
+   row well past a normal name's height once rotated, since `height` above
+   is only a minimum - clipping the label to a fixed max-height (with an
+   ellipsis) keeps every column header the same size regardless of name
+   length. `max-height` is the physical property to constrain here because
+   writing-mode below maps it to the rotated text's inline size (how much
+   of the vertical line renders) - `max-width` would constrain the wrong
+   (block/horizontal) axis instead. */
 .crosstable-col-head span {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   white-space: nowrap;
   display: inline-block;
+  max-height: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .score-inprogress { color: var(--error); font-weight: 700; }
