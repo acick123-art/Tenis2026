@@ -21,6 +21,20 @@ def test_monitor_is_public_no_login_required(client, app):
     assert resp.status_code == 200  # not a redirect to /login
 
 
+def test_monitor_shows_deleted_screen_for_removed_tournament(admin_client, app):
+    admin_client.post("/tournaments/new", data={"name": "Doomed Cup", "event_date": "", "format": "singles"})
+    tournament = Tournament.query.filter_by(name="Doomed Cup").first()
+    tournament_id = tournament.id
+
+    resp = admin_client.post(f"/tournaments/{tournament_id}/delete", follow_redirects=True)
+    assert resp.status_code == 200
+    assert Tournament.query.get(tournament_id) is None
+
+    resp = admin_client.get(f"/tournaments/{tournament_id}/monitor")
+    assert resp.status_code == 404
+    assert "byl smazán".encode() in resp.data
+
+
 def test_monitor_shows_group_standings(admin_client, app):
     client = admin_client
     client.post("/tournaments/new", data={"name": "MonitorGroups", "event_date": "", "format": "singles"})

@@ -168,7 +168,13 @@ def show_tournament(tournament_id):
 
 @tournaments_bp.route("/<int:tournament_id>/monitor")
 def monitor(tournament_id):
-    tournament = Tournament.query.get_or_404(tournament_id)
+    tournament = Tournament.query.get(tournament_id)
+    if tournament is None:
+        # A deleted tournament's public monitor is told to reload (see
+        # delete_tournament / _monitor_socket.html) - show a clear screen
+        # instead of a bare 404 so an unattended display doesn't just sit on
+        # whatever it last happened to render.
+        return render_template("tournaments/monitor_deleted.html"), 404
 
     if tournament.status == Tournament.STATUS_GROUP_STAGE:
         return render_template(
@@ -623,7 +629,13 @@ def reset_match_result_route(tournament_id, match_id):
 @roles_required(*STAFF_ROLES)
 def delete_tournament(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
+    name = tournament.name
+    # Tells any open public monitor for this tournament to reload right away
+    # instead of sitting forever on its last rendered state (e.g. a bracket
+    # from a tournament that no longer exists) - the monitor route below
+    # then shows a "deleted" screen once it reloads.
+    notify_tournament(tournament.id)
     db.session.delete(tournament)
     db.session.commit()
-    flash(f"Turnaj {tournament.name} byl smazán.", "success")
+    flash(f"Turnaj {name} byl smazán.", "success")
     return redirect(url_for("tournaments.list_tournaments"))
