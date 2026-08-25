@@ -356,11 +356,12 @@ def set_entry_group(tournament_id, entry_id):
 @roles_required(*STAFF_ROLES)
 def set_entry_team_name(tournament_id, entry_id):
     tournament = Tournament.query.get_or_404(tournament_id)
-    if tournament.status != Tournament.STATUS_DRAFT:
-        abort(400, "Turnaj už byl zahájen.")
     if not tournament.is_doubles:
         abort(400, "Název týmu lze nastavit jen u čtyřhry.")
 
+    # Only the team name is editable once the tournament is under way - who's
+    # playing (the players behind an entry) is locked as soon as matches
+    # start referencing that entry, but renaming the team is purely cosmetic.
     entry = TournamentEntry.query.filter_by(id=entry_id, tournament_id=tournament.id).first_or_404()
     team_name = request.form.get("team_name", "").strip() or None
 

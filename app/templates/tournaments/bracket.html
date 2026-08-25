@@ -67,6 +67,9 @@
     {% include "tournaments/_groups_summary.html" with context %}
   {% endif %}
 
+  {% set can_manage = current_user.is_authenticated and current_user.role in ("admin", "editor") %}
+  {% include "tournaments/_team_names_card.html" %}
+
   {% include "tournaments/_referees_card.html" %}
 
   {% if results %}
