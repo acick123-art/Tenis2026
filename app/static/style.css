@@ -238,15 +238,15 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 }
 
 /* The placement decided right after the final (e.g. "O 3. místo") sits
-   directly under it, in the same column, rather than down with the rest
-   of the consolation brackets - right-aligning the stack lands the box
-   flush against the tree's rightmost edge, which is exactly the final
-   (the last match box in the row), whatever the tree's depth. */
+   beside it rather than down with the rest of the consolation brackets -
+   centering it against the whole final tree's height lands it roughly at
+   the final's own vertical position, since the final sits at the vertical
+   midpoint of a symmetric bracket. */
 .bracket-tree-primary-row {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
 }
 
 .bracket-node { display: flex; align-items: center; }
