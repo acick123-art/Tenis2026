@@ -404,29 +404,66 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   list-style: none;
   margin: 0;
   padding: 0;
-  text-align: center;
 }
 .final-results-row {
-  padding: 0.3rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.45rem 0;
   border-bottom: 1px solid var(--border);
 }
 .final-results-row:last-child { border-bottom: none; }
-.final-results-placement {
-  font-weight: 700;
-  color: var(--accent);
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+
+.final-results-badge {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
+.final-results-badge-champion {
+  width: 2.6rem;
+  height: 2.6rem;
+  font-size: 1.1rem;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.final-results-badge-runner-up {
+  width: 2.2rem;
+  height: 2.2rem;
+  font-size: 0.9rem;
+  background: #d9f0df;
+  border: 2px solid var(--accent);
+  color: var(--accent);
+}
+.final-results-badge-rest {
+  width: 1.8rem;
+  height: 1.8rem;
+  font-size: 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.final-results-info { min-width: 0; }
+.final-results-row-champion .final-results-name { font-size: 1.15rem; }
+.final-results-row-runner-up .final-results-name { font-size: 1rem; }
+.final-results-row-rest .final-results-name { font-size: 0.85rem; font-weight: 600; }
 .final-results-name {
-  font-weight: 700;
-  font-size: 0.95rem;
-  margin-top: 0.1rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .final-results-sub {
   color: var(--muted);
   font-size: 0.65rem;
   margin-top: 0.1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .crosstable-wrap { overflow-x: auto; }

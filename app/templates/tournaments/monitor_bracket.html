@@ -153,10 +153,13 @@
           <h2>Výsledky turnaje</h2>
           <ol class="final-results-list">
             {% for row in monitor_results %}
-              <li class="final-results-row">
-                <div class="final-results-placement">{{ row.placement }}</div>
-                <div class="final-results-name">{{ row.main_name }}</div>
-                {% if row.sub_name %}<div class="final-results-sub">{{ row.sub_name }}</div>{% endif %}
+              {% set tier = "champion" if loop.index == 1 else ("runner-up" if loop.index in (2, 3) else "rest") %}
+              <li class="final-results-row final-results-row-{{ tier }}">
+                <div class="final-results-badge final-results-badge-{{ tier }}">{{ loop.index }}</div>
+                <div class="final-results-info">
+                  <div class="final-results-name">{{ row.main_name }}</div>
+                  {% if row.sub_name %}<div class="final-results-sub">{{ row.sub_name }}</div>{% endif %}
+                </div>
               </li>
             {% endfor %}
           </ol>
