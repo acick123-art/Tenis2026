@@ -89,7 +89,7 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   a možností vrátit poslední bod (i napříč hranicí setu nebo postupu
   v pavouku). Rozehraný, ještě nedokončený zápas (v aktuálně hrané sadě)
   ukazuje živé skóre i v pavouku a v rozpisu skupin, ne jen v křížové
-  tabulce - označené jako „živě" a odlišenou barvou, dokud se sada
+  tabulce - v pavouku přímo u řádku každého týmu (červeně), dokud se sada
   nedohraje. Všude, kde se zobrazuje soupeř (pavouk, tabulky, rozpis,
   skórovací stránka), se u čtyřhry s vlastním názvem týmu ukazuje jen ten
   název (ne "Název týmu (Hráč 1 / Hráč 2)") - jména hráčů zůstávají vidět

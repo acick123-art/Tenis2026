@@ -79,8 +79,10 @@ def test_monitor_bracket_shows_team_name_only_and_live_score(admin_client, app):
     # just the team name - not "Raketa (A1 / A2)"
     assert "A1".encode() not in resp.data
     assert "A2".encode() not in resp.data
-    assert "2:1".encode() in resp.data
-    assert "živě".encode() in resp.data
+    assert "živě".encode() not in resp.data
+    assert "row-score-live".encode() in resp.data
+    assert ">2</span>".encode() in resp.data
+    assert ">1</span>".encode() in resp.data
 
 
 def test_monitor_shows_bracket(admin_client, app):

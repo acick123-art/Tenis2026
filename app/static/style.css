@@ -205,6 +205,12 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 .match-player.winner { font-weight: 700; color: var(--accent); }
 .match-player.bye { color: var(--muted); font-style: italic; }
 
+/* A live (in-progress, not yet a finished set) point count shown next to
+   its own team's row - see Match.live_score. Red is the only signal that
+   it's provisional; no extra "live" text needed. */
+.row-score { margin-left: 0.75rem; padding-left: 0.5rem; border-left: 1px solid var(--border); }
+.row-score-live { color: var(--error); font-weight: 700; }
+
 .match-score { color: var(--muted); font-size: 0.85rem; margin-top: 0.25rem; }
 
 /* Bracket-tree diagram (monitor page, ranked "velký a malý pavouk" mode):

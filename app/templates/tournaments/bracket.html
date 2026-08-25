@@ -27,13 +27,13 @@
               {% if match.rank_label %}<div class="match-rank-label">{{ match.rank_label }}</div>{% endif %}
               <div class="match-player {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
                 <span>{{ match.entry1.short_label if match.entry1 else "—" }}</span>
+                {% if match.live_score %}<span class="row-score row-score-live">{{ match.live_score[0] }}</span>{% endif %}
               </div>
               <div class="match-player {% if match.winner_entry_id == match.entry2_id %}winner{% elif not match.entry2 %}bye{% endif %}">
                 <span>{{ match.entry2.short_label if match.entry2 else "—" }}</span>
+                {% if match.live_score %}<span class="row-score row-score-live">{{ match.live_score[1] }}</span>{% endif %}
               </div>
-              {% if match.live_score %}
-                <div class="match-score score-inprogress">{{ match.live_score[0] }}:{{ match.live_score[1] }} · živě</div>
-              {% elif match.sets %}
+              {% if match.sets %}
                 <div class="match-score">
                   {% for s in match.sets %}{{ s.entry1_points }}:{{ s.entry2_points }}{% if not loop.last %}, {% endif %}{% endfor %}
                 </div>
