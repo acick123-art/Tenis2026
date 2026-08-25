@@ -14,7 +14,7 @@
       </thead>
       <tbody>
         {% for row in standings %}
-          <tr {% if row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
+          <tr>
             <td>{{ row.rank }}</td>
             <td>{{ row.entry.short_label }}</td>
             <td>{{ row.matches_played }}</td>
@@ -27,9 +27,6 @@
       </tbody>
     </table>
   {% endfor %}
-  {% if editable %}
-    <p class="match-score">Zvýrazněné řádky postupují do pavouku (top {{ tournament.advance_per_group or 2 }} z každé skupiny).</p>
-  {% endif %}
 </div>
 
 <div class="card">

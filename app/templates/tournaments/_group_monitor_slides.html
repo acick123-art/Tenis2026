@@ -18,7 +18,7 @@
         </thead>
         <tbody>
           {% for row in standings %}
-            <tr {% if row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
+            <tr>
               <td>{{ row.rank }}</td>
               <td>{{ row.entry.short_label }}</td>
               <td>{{ row.wins }}</td>
@@ -54,7 +54,7 @@
             </thead>
             <tbody>
               {% for line in crosstable.grid %}
-                <tr {% if line.row.rank <= (tournament.advance_per_group or 2) %}class="flash-success"{% endif %}>
+                <tr>
                   <th>{{ line.row.entry.short_label }}</th>
                   {% for cell in line.cells %}
                     {% if cell.self %}
