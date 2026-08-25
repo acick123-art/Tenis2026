@@ -238,16 +238,31 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   margin-top: 0.5rem;
 }
 
-/* The final's own box, plus the placement decided right after it (e.g.
-   "O 3. místo", passed as bracket_tree_node's `extra`) stacked tightly
-   underneath - see the macro in monitor_bracket.html. Keeping these two
-   in one small flex column, as siblings of the tree's actual connector
-   structure, is what puts the second box right under the final instead
-   of under the whole (much taller) tree of earlier rounds. */
-.bracket-match-col {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+/* Positioning context for the main match box plus its optional `extra`
+   box (e.g. "O 3. místo") - see the macro in monitor_bracket.html. Sized
+   to just the main box (extra is taken out of flow below, so it doesn't
+   add to this element's own height), so centering the main box against
+   its feeders (.bracket-node/.bracket-children) isn't pulled off-center
+   by the extra box's height - only .bracket-node-has-extra's margin
+   below (which the flex alignment itself doesn't see) accounts for it. */
+.bracket-match-anchor { position: relative; }
+
+/* The extra box is taken out of flow (see .bracket-match-box-extra below),
+   so its own height wouldn't otherwise be reserved by anything - without
+   this, later content (the next tier's boxes, further sections) would
+   overlap it. Sized to roughly one match box's own height plus the gap
+   below, which is a safe estimate since every box shares the same content
+   shape (an optional rank label plus exactly two rows). This margin sits
+   on the whole node (not the anchor above) so it doesn't get counted by
+   the node's own align-items: center when centering the main box against
+   its feeders. */
+.bracket-node-has-extra { margin-bottom: 5.6rem; }
+
+.bracket-match-box-extra {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 0.9rem;
 }
 
 .bracket-node { display: flex; align-items: center; }

@@ -24,23 +24,27 @@
 {% endmacro %}
 
 {# `extra` is the node decided right after this one (e.g. "O 3. místo" next
-   to "Finále") - rendered as a second box stacked tightly under the main
-   one instead of a separate node elsewhere, so it sits right where it
-   belongs regardless of how tall the rest of the tree is. Only ever passed
-   at the outermost (root) call - see bracket_sections rendering below. #}
+   to "Finále") - rendered right under the main box instead of a separate
+   node elsewhere, so it sits right where it belongs regardless of how tall
+   the rest of the tree is. It's positioned absolutely (out of normal flow)
+   so it doesn't affect the main box's own height - that keeps the main box
+   itself centered against its feeders (see .bracket-node/.bracket-children),
+   with `extra` just hanging off its bottom edge rather than pulling the
+   whole pair's center away from where the main box alone would sit. Only
+   ever passed at the outermost (root) call - see bracket_sections below. #}
 {% macro bracket_tree_node(node, extra=None) %}
-  <div class="bracket-node">
+  <div class="bracket-node{% if extra %} bracket-node-has-extra{% endif %}">
     {% if node.children %}
       <div class="bracket-children{% if node.children|length == 1 %} single{% endif %}">
         {% for child in node.children %}{{ bracket_tree_node(child) }}{% endfor %}
       </div>
     {% endif %}
-    <div class="bracket-match-col">
+    <div class="bracket-match-anchor">
       <div class="bracket-match-box">
         {{ bracket_match_box_content(node.match) }}
       </div>
       {% if extra %}
-        <div class="bracket-match-box">
+        <div class="bracket-match-box bracket-match-box-extra">
           {{ bracket_match_box_content(extra.match) }}
         </div>
       {% endif %}
