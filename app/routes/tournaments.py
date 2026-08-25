@@ -6,7 +6,7 @@ from flask_login import login_required
 from app.access_control import roles_required
 from app.bracket import bracket_render_groups, build_bracket
 from app.extensions import db
-from app.live_updates import notify_tournament
+from app.live_updates import notify_referee_dashboards, notify_tournament
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, TournamentReferee, User
 from app.round_robin import build_group_schedule, sequential_match_order
 from app.scoring_engine import ScoringError, reset_match_result
@@ -496,6 +496,7 @@ def add_referee(tournament_id):
 
     db.session.add(TournamentReferee(tournament_id=tournament.id, user_id=user.id))
     db.session.commit()
+    notify_referee_dashboards()
     flash(f"{user.full_name} byl(a) přiřazen(a) jako rozhodčí.", "success")
     return _redirect_to_draft(tournament, "referees-card")
 
@@ -507,9 +508,11 @@ def delete_referee(tournament_id, referee_id):
     tournament = Tournament.query.get_or_404(tournament_id)
 
     assignment = TournamentReferee.query.filter_by(id=referee_id, tournament_id=tournament.id).first_or_404()
+    user_name = assignment.user.full_name
     db.session.delete(assignment)
     db.session.commit()
-    flash(f"{assignment.user.full_name} byl(a) odebrán(a) jako rozhodčí.", "success")
+    notify_referee_dashboards()
+    flash(f"{user_name} byl(a) odebrán(a) jako rozhodčí.", "success")
     return _redirect_to_draft(tournament, "referees-card")
 
 
@@ -532,6 +535,7 @@ def generate_group_schedule(tournament_id):
 
     db.session.commit()
     notify_tournament(tournament.id)
+    notify_referee_dashboards()
     flash("Rozpis skupinové fáze byl vygenerován.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
@@ -558,6 +562,7 @@ def generate_bracket_from_groups(tournament_id):
 
     db.session.commit()
     notify_tournament(tournament.id)
+    notify_referee_dashboards()
     if tournament.has_plate_bracket:
         flash("Velký i malý pavouk byly vygenerovány z výsledků skupin.", "success")
     else:
@@ -586,6 +591,7 @@ def generate_bracket(tournament_id):
     build_bracket(tournament, entries)
     db.session.commit()
     notify_tournament(tournament.id)
+    notify_referee_dashboards()
     flash("Pavouk byl vygenerován.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
@@ -620,6 +626,7 @@ def reset_match_result_route(tournament_id, match_id):
         return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
     notify_tournament(tournament.id)
+    notify_referee_dashboards()
     flash("Výsledek zápasu byl zrušen - zápas je teď možné znovu odehrát.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
@@ -633,8 +640,11 @@ def delete_tournament(tournament_id):
     # Tells any open public monitor for this tournament to reload right away
     # instead of sitting forever on its last rendered state (e.g. a bracket
     # from a tournament that no longer exists) - the monitor route below
-    # then shows a "deleted" screen once it reloads.
+    # then shows a "deleted" screen once it reloads. Referee dashboards are
+    # told too, since a deleted tournament's matches must disappear from
+    # them as well.
     notify_tournament(tournament.id)
+    notify_referee_dashboards()
     db.session.delete(tournament)
     db.session.commit()
     flash(f"Turnaj {name} byl smazán.", "success")

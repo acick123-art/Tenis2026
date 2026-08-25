@@ -163,8 +163,15 @@
       if (socket) {
         socket.on('connect', () => {
           matchIds.forEach((matchId) => socket.emit('join_match', { match_id: parseInt(matchId, 10) }));
+          socket.emit('join_referee_dashboard');
         });
         socket.on('score_update', (summary) => renderSummary(summary.match_id, summary));
+        // Which tournaments/matches belong on this dashboard at all can
+        // change (a referee gets assigned/unassigned, a schedule or bracket
+        // gets generated, a tournament is deleted) - a full reload is the
+        // simplest way to pick that up, since it's not just one match's
+        // score updating.
+        socket.on('dashboard_update', () => location.reload());
       }
 
       // Remembered so the auto-reload above (and any manual refresh) lands
