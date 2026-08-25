@@ -61,12 +61,26 @@
         {% for section in bracket_sections %}
           {% if section.ranked %}
             <h2>{{ section.monitor_label }}</h2>
-            <div class="bracket-tree-wrap">
-              {{ bracket_tree_node(section.render_groups[0].node) }}
+            {# render_groups is sorted by rank_range_low ascending, so index 1
+               (if present) is always the placement decided right after this
+               section's own final - "O 3. místo" next to "Finále", "O 11.
+               místo" next to "O 9. místo" for a 4-entry small bracket, etc.
+               Putting it beside the final instead of down with the rest of
+               the consolation brackets keeps it visually tied to the final
+               it actually follows from. #}
+            <div class="bracket-tree-primary-row">
+              <div class="bracket-tree-wrap">
+                {{ bracket_tree_node(section.render_groups[0].node) }}
+              </div>
+              {% if section.render_groups|length > 1 %}
+                <div class="bracket-tree-wrap">
+                  {{ bracket_tree_node(section.render_groups[1].node) }}
+                </div>
+              {% endif %}
             </div>
-            {% if section.render_groups|length > 1 %}
+            {% if section.render_groups|length > 2 %}
               <div class="bracket-groups-row">
-                {% for group in section.render_groups[1:] %}
+                {% for group in section.render_groups[2:] %}
                   <div class="bracket-tree-wrap">{{ bracket_tree_node(group.node) }}</div>
                 {% endfor %}
               </div>

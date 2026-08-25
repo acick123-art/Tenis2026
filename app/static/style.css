@@ -237,6 +237,18 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   align-items: flex-start;
 }
 
+/* The placement decided right after the final (e.g. "O 3. místo") sits
+   beside it rather than down with the rest of the consolation brackets -
+   centering it against the whole final tree's height lands it roughly at
+   the final's own vertical position, since the final sits at the vertical
+   midpoint of a symmetric bracket. */
+.bracket-tree-primary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+}
+
 .bracket-node { display: flex; align-items: center; }
 
 .bracket-children {
@@ -264,13 +276,13 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 }
 
 .bracket-match-box {
-  width: 180px;
+  width: 200px;
   flex-shrink: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--card);
   padding: 0.4rem 0.6rem;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   margin: 0.35rem 0;
 }
 .bracket-match-box .rank-label {
@@ -281,9 +293,9 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   font-weight: 600;
   margin-bottom: 0.2rem;
 }
-.bracket-match-box .row { display: flex; justify-content: space-between; padding: 0.1rem 0; }
+.bracket-match-box .row { display: flex; justify-content: space-between; padding: 0.15rem 0; font-weight: 600; }
 .bracket-match-box .row.winner { font-weight: 700; color: var(--accent); }
-.bracket-match-box .row.bye { color: var(--muted); font-style: italic; }
+.bracket-match-box .row.bye { color: var(--muted); font-weight: 400; font-style: italic; }
 .bracket-match-box .score { color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem; }
 
 .match-form { margin-top: 0.5rem; display: flex; gap: 0.4rem; flex-wrap: wrap; }
