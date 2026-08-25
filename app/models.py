@@ -134,6 +134,12 @@ class Tournament(db.Model):
     monitor_show_bracket = db.Column(db.Boolean, nullable=False, default=True)
     monitor_bracket_seconds = db.Column(db.Integer, nullable=False, default=8)
 
+    # A fourth rotation candidate: the final placement table, only ever
+    # non-empty once the tournament is actually finished (see
+    # PlayerTournamentResult / finalize_tournament in app.bracket).
+    monitor_show_results = db.Column(db.Boolean, nullable=False, default=True)
+    monitor_results_seconds = db.Column(db.Integer, nullable=False, default=8)
+
     entries = db.relationship(
         "TournamentEntry", back_populates="tournament", cascade="all, delete-orphan",
         order_by="TournamentEntry.seed",

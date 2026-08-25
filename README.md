@@ -126,11 +126,12 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   (1080×1920 a odpovídající 4K/8K), aktualizuje se živě přes WebSockety.
   V „Nastavení monitoru“ (dostupné ze stránky turnaje pro adminy/editory)
   lze zvlášť zapnout/vypnout tabulku pořadí, klasickou křížovou tabulku
-  (kdo s kým a jak hrál) a – jakmile je vygenerovaný – i pavouk, a pro
-  každou z nich nastavit, jak dlouho se má zobrazovat. Když je zapnuté víc
-  než jedno z nich, monitor mezi nimi automaticky střídá po nastavené době;
-  když zůstane zapnuté jen jedno, zůstává zobrazené natrvalo bez
-  překlápění. Pořadí řádků i sloupců v křížové tabulce je pevné podle
+  (kdo s kým a jak hrál), pavouk (jakmile je vygenerovaný) a výsledky
+  turnaje (jakmile je turnaj dohraný), a pro každou z nich nastavit, jak
+  dlouho se má zobrazovat. Když je zapnuté víc než jedno z nich, monitor
+  mezi nimi automaticky střídá po nastavené době; když zůstane zapnuté
+  jen jedno, zůstává zobrazené natrvalo bez překlápění. Pořadí řádků i
+  sloupců v křížové tabulce je pevné podle
   toho, jak týmy do skupiny poprvé přibyly, a dál se s výsledky nepřehazuje
   – přehazuje se jen hodnota ve sloupci „Pořadí“. Díky tomu zůstává vždycky
   jasné, který řádek/sloupec patří kterému týmu, i když se pořadí ve

@@ -204,9 +204,11 @@ def monitor_settings(tournament_id):
         show_standings = request.form.get("monitor_show_standings") == "on"
         show_crosstable = request.form.get("monitor_show_crosstable") == "on"
         show_bracket = request.form.get("monitor_show_bracket") == "on"
+        show_results = request.form.get("monitor_show_results") == "on"
         standings_seconds = request.form.get("monitor_standings_seconds", type=int)
         crosstable_seconds = request.form.get("monitor_crosstable_seconds", type=int)
         bracket_seconds = request.form.get("monitor_bracket_seconds", type=int)
+        results_seconds = request.form.get("monitor_results_seconds", type=int)
 
         # Reflect what was actually submitted back into the (uncommitted)
         # tournament object so a rejected form redisplays the attempted
@@ -216,15 +218,18 @@ def monitor_settings(tournament_id):
         tournament.monitor_show_standings = show_standings
         tournament.monitor_show_crosstable = show_crosstable
         tournament.monitor_show_bracket = show_bracket
+        tournament.monitor_show_results = show_results
         if standings_seconds is not None:
             tournament.monitor_standings_seconds = standings_seconds
         if crosstable_seconds is not None:
             tournament.monitor_crosstable_seconds = crosstable_seconds
         if bracket_seconds is not None:
             tournament.monitor_bracket_seconds = bracket_seconds
+        if results_seconds is not None:
+            tournament.monitor_results_seconds = results_seconds
 
-        if not show_standings and not show_crosstable and not show_bracket:
-            flash("Aspoň jedno zobrazení (tabulka pořadí, křížová tabulka nebo pavouk) musí zůstat zapnuté.", "error")
+        if not show_standings and not show_crosstable and not show_bracket and not show_results:
+            flash("Aspoň jedno zobrazení (tabulka pořadí, křížová tabulka, pavouk nebo výsledky) musí zůstat zapnuté.", "error")
             return render_template("tournaments/monitor_settings.html", tournament=tournament)
         if standings_seconds is None or not (MONITOR_SECONDS_MIN <= standings_seconds <= MONITOR_SECONDS_MAX):
             flash(f"Doba zobrazení tabulky pořadí musí být {MONITOR_SECONDS_MIN}–{MONITOR_SECONDS_MAX} sekund.", "error")
@@ -235,13 +240,18 @@ def monitor_settings(tournament_id):
         if bracket_seconds is None or not (MONITOR_SECONDS_MIN <= bracket_seconds <= MONITOR_SECONDS_MAX):
             flash(f"Doba zobrazení pavouka musí být {MONITOR_SECONDS_MIN}–{MONITOR_SECONDS_MAX} sekund.", "error")
             return render_template("tournaments/monitor_settings.html", tournament=tournament)
+        if results_seconds is None or not (MONITOR_SECONDS_MIN <= results_seconds <= MONITOR_SECONDS_MAX):
+            flash(f"Doba zobrazení výsledků turnaje musí být {MONITOR_SECONDS_MIN}–{MONITOR_SECONDS_MAX} sekund.", "error")
+            return render_template("tournaments/monitor_settings.html", tournament=tournament)
 
         tournament.monitor_show_standings = show_standings
         tournament.monitor_show_crosstable = show_crosstable
         tournament.monitor_show_bracket = show_bracket
+        tournament.monitor_show_results = show_results
         tournament.monitor_standings_seconds = standings_seconds
         tournament.monitor_crosstable_seconds = crosstable_seconds
         tournament.monitor_bracket_seconds = bracket_seconds
+        tournament.monitor_results_seconds = results_seconds
         db.session.commit()
         notify_tournament(tournament.id)
         flash("Nastavení monitoru bylo uloženo.", "success")

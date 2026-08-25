@@ -1,5 +1,5 @@
 from app.extensions import db
-from app.models import Group, Match, MatchSet, Player, Tournament, User
+from app.models import Group, Match, MatchSet, Player, Tournament, TournamentEntry, User
 from conftest import assign_referee
 
 
@@ -79,6 +79,7 @@ def test_admin_can_enable_both_and_set_durations(admin_client, app):
             "monitor_standings_seconds": "5",
             "monitor_crosstable_seconds": "12",
             "monitor_bracket_seconds": "8",
+            "monitor_results_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -108,6 +109,7 @@ def test_crosstable_only_shows_statically_without_flipping(admin_client, app):
             "monitor_standings_seconds": "8",
             "monitor_crosstable_seconds": "8",
             "monitor_bracket_seconds": "8",
+            "monitor_results_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -134,6 +136,7 @@ def test_standings_only_is_the_explicit_choice_too(admin_client, app):
             "monitor_standings_seconds": "8",
             "monitor_crosstable_seconds": "8",
             "monitor_bracket_seconds": "8",
+            "monitor_results_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -232,6 +235,7 @@ def test_disabling_bracket_slide_leaves_it_out_of_the_monitor(admin_client, app)
             "monitor_standings_seconds": "8",
             "monitor_crosstable_seconds": "8",
             "monitor_bracket_seconds": "8",
+            "monitor_results_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -243,3 +247,74 @@ def test_disabling_bracket_slide_leaves_it_out_of_the_monitor(admin_client, app)
     assert monitor_resp.status_code == 200
     assert b'data-slide="bracket"' not in monitor_resp.data
     assert b"hidden" not in monitor_resp.data  # only the standings slide is left - nothing to hide
+
+
+def make_completed_tournament(client, name="Finished Cup"):
+    client.post("/tournaments/new", data={"name": name, "event_date": "", "format": "singles"})
+    tournament = Tournament.query.filter_by(name=name).first()
+    tournament.points_to_win = 1
+    tournament.win_margin = 1
+    db.session.commit()
+
+    for player_name in ["W", "L"]:
+        client.post("/players/new", data={"name": player_name, "email": ""})
+    players = {p.name: p for p in Player.query.all()}
+    for player_name in ["W", "L"]:
+        client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[player_name].id})
+
+    assign_referee(tournament.id)
+    client.post(f"/tournaments/{tournament.id}/generate")
+
+    final = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET).first()
+    winner_entry = TournamentEntry.query.filter_by(tournament_id=tournament.id, player_id=players["W"].id).first()
+    client.post(f"/tournaments/{tournament.id}/matches/{final.id}/start")
+    client.post(f"/tournaments/{tournament.id}/matches/{final.id}/point", data={"entry_id": winner_entry.id})
+
+    db.session.refresh(tournament)
+    return tournament
+
+
+def test_results_join_the_monitor_rotation_once_the_tournament_is_finished(admin_client, app):
+    tournament = make_completed_tournament(admin_client)
+    assert tournament.status == Tournament.STATUS_COMPLETED
+
+    # Defaults: bracket and results both on, so the two rotate together.
+    resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert b'data-slide="bracket"' in resp.data
+    assert b'data-slide="results"' in resp.data
+    assert b"hidden" in resp.data  # exactly one of the two starts hidden
+    assert b"results: 8 * 1000" in resp.data
+    assert "Výsledky turnaje".encode() in resp.data
+
+
+def test_disabling_results_slide_leaves_it_out_of_the_monitor(admin_client, app):
+    tournament = make_completed_tournament(admin_client)
+
+    resp = admin_client.post(
+        f"/tournaments/{tournament.id}/monitor-settings",
+        data={
+            "monitor_show_bracket": "on",
+            "monitor_standings_seconds": "8",
+            "monitor_crosstable_seconds": "8",
+            "monitor_bracket_seconds": "8",
+            "monitor_results_seconds": "8",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    db.session.refresh(tournament)
+    assert tournament.monitor_show_results is False
+
+    monitor_resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
+    assert monitor_resp.status_code == 200
+    assert b'data-slide="results"' not in monitor_resp.data
+    assert b"hidden" not in monitor_resp.data  # only the bracket slide is left - nothing to hide
+
+
+def test_results_slide_does_not_appear_before_tournament_is_finished(admin_client, app):
+    tournament = make_bracket_from_groups_tournament(admin_client)
+
+    resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert b'data-slide="results"' not in resp.data

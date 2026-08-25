@@ -11,10 +11,11 @@
     <h2>Zobrazení na monitoru</h2>
     <p class="match-score">
       Vyber, co se má na monitoru zobrazovat: tabulka pořadí, klasická
-      křížová tabulka (kdo s kým a jak hrál) a - jakmile je vygenerovaný -
-      pavouk. Když necháš zapnuté víc než jedno z nich, bude se mezi nimi
-      automaticky střídat po nastavené době. Když necháš zapnuté jen jedno,
-      žádné střídání neprobíhá a zůstane zobrazené natrvalo.
+      křížová tabulka (kdo s kým a jak hrál), pavouk (jakmile je
+      vygenerovaný) a výsledky turnaje (jakmile je turnaj dohraný). Když
+      necháš zapnuté víc než jedno z nich, bude se mezi nimi automaticky
+      střídat po nastavené době. Když necháš zapnuté jen jedno, žádné
+      střídání neprobíhá a zůstane zobrazené natrvalo.
     </p>
     <form method="post">
       {{ csrf_field() }}
@@ -44,6 +45,15 @@
       <label for="monitor_bracket_seconds">Doba zobrazení pavouka, pokud se střídá (sekundy)</label>
       <input type="number" id="monitor_bracket_seconds" name="monitor_bracket_seconds" class="field"
              min="2" max="300" value="{{ tournament.monitor_bracket_seconds }}">
+
+      <label>
+        <input type="checkbox" name="monitor_show_results" {% if tournament.monitor_show_results %}checked{% endif %}>
+        Zobrazovat výsledky turnaje
+      </label>
+
+      <label for="monitor_results_seconds">Doba zobrazení výsledků turnaje, pokud se střídá (sekundy)</label>
+      <input type="number" id="monitor_results_seconds" name="monitor_results_seconds" class="field"
+             min="2" max="300" value="{{ tournament.monitor_results_seconds }}">
 
       <button class="btn" type="submit">Uložit</button>
     </form>
