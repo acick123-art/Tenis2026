@@ -2,10 +2,11 @@ import pytest
 
 from app.bracket import build_bracket, build_ranked_bracket
 from app.extensions import db
-from app.models import Match, Player, PlayerTournamentResult, Tournament, TournamentEntry
+from app.models import Court, Match, Player, PlayerTournamentResult, Tournament, TournamentEntry
 from app.scoring_engine import (
     ScoringError,
     add_point,
+    court_has_active_match,
     entry_has_active_match,
     remove_last_point,
     reset_match_result,
@@ -94,6 +95,25 @@ def test_start_match_rejects_double_booking(app):
     assert entry_has_active_match(tournament, entries[0].id)
     with pytest.raises(ScoringError):
         start_match(match)
+
+
+def test_start_match_rejects_court_double_booking(app):
+    tournament, entries = make_bracket_tournament(app, n=4)
+    court = Court(tournament_id=tournament.id, name="Kurt A")
+    db.session.add(court)
+    db.session.commit()
+
+    round1 = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET, round=1).order_by(Match.slot).all()
+    assert len(round1) == 2
+    match_a, match_b = round1
+    match_a.court_id = court.id
+    match_b.court_id = court.id
+    match_a.started = True
+    db.session.commit()
+
+    assert court_has_active_match(tournament, court.id, exclude_match_id=match_b.id)
+    with pytest.raises(ScoringError):
+        start_match(match_b)
 
 
 def test_live_score_is_none_before_the_match_starts(app):
