@@ -393,44 +393,40 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 .monitor-view h2 { font-size: 1.5rem; }
 .monitor-view table { font-size: 1.1rem; }
 
-/* Final results slide - one big, centered entry per placement (team name
-   over player names, when there's a team name to show) rather than a
-   compact table, so it reads well from across the room. A tournament can
-   have anywhere from a handful up to 20-30+ placements, and this monitor
-   is a fixed 1080x1920 portrait screen with no scrolling - flowing into
-   as many columns as fit (instead of one single, potentially very tall,
-   list) keeps the total height bounded regardless of entry count. */
+/* Final results slide - one centered entry per placement (team name over
+   player names, when there's a team name to show), stacked in a single
+   column rather than a compact table. A tournament can have well more
+   than a handful of placements, and this monitor is a fixed 1080x1920
+   portrait screen with no scrolling, so each row is kept deliberately
+   compact (rather than flowing into several columns) to fit a full-size
+   bracket's worth of placements in one column. */
 .final-results-list {
   list-style: none;
   margin: 0;
   padding: 0;
   text-align: center;
-  column-width: 15rem;
-  column-gap: 2rem;
 }
 .final-results-row {
-  padding: 0.6rem 0;
+  padding: 0.3rem 0;
   border-bottom: 1px solid var(--border);
-  break-inside: avoid;
-  -webkit-column-break-inside: avoid;
 }
 .final-results-row:last-child { border-bottom: none; }
 .final-results-placement {
   font-weight: 700;
   color: var(--accent);
-  font-size: 1rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 .final-results-name {
   font-weight: 700;
-  font-size: 1.3rem;
-  margin-top: 0.15rem;
+  font-size: 0.95rem;
+  margin-top: 0.1rem;
 }
 .final-results-sub {
   color: var(--muted);
-  font-size: 0.8rem;
-  margin-top: 0.15rem;
+  font-size: 0.65rem;
+  margin-top: 0.1rem;
 }
 
 .crosstable-wrap { overflow-x: auto; }
