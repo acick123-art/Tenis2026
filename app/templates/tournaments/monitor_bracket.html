@@ -16,19 +16,20 @@
       {% if match.court %}<div class="court-label">{{ match.court.name }}</div>{% endif %}
       <div class="row {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
         <span>{{ match.entry1.short_label if match.entry1 else "—" }}</span>
-        {% if match.live_score %}<span class="row-score row-score-live">{{ match.live_score[0] }}</span>{% endif %}
+        {% if match.live_score %}
+          <span class="row-score row-score-live">{{ match.live_score[0] }}</span>
+        {% elif match.sets %}
+          <span class="row-score">{% for s in match.sets %}{{ s.entry1_points }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+        {% endif %}
       </div>
       <div class="row {% if match.winner_entry_id == match.entry2_id %}winner{% elif not match.entry2 %}bye{% endif %}">
         <span>{{ match.entry2.short_label if match.entry2 else "—" }}</span>
-        {% if match.live_score %}<span class="row-score row-score-live">{{ match.live_score[1] }}</span>{% endif %}
+        {% if match.live_score %}
+          <span class="row-score row-score-live">{{ match.live_score[1] }}</span>
+        {% elif match.sets %}
+          <span class="row-score">{% for s in match.sets %}{{ s.entry2_points }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+        {% endif %}
       </div>
-      {% if match.sets %}
-        <div class="score">
-          {% for s in match.sets %}{{ s.entry1_points }}:{{ s.entry2_points }}{% if not loop.last %}, {% endif %}{% endfor %}
-        </div>
-      {% elif match.score %}
-        <div class="score">{{ match.score }}</div>
-      {% endif %}
     </div>
   </div>
 {% endmacro %}
@@ -83,15 +84,20 @@
                       {% if match.court %}<div class="match-court">{{ match.court.name }}</div>{% endif %}
                       <div class="match-player {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
                         <span>{{ match.entry1.short_label if match.entry1 else "—" }}</span>
-                        {% if match.live_score %}<span class="row-score row-score-live">{{ match.live_score[0] }}</span>{% endif %}
+                        {% if match.live_score %}
+                          <span class="row-score row-score-live">{{ match.live_score[0] }}</span>
+                        {% elif match.sets %}
+                          <span class="row-score">{% for s in match.sets %}{{ s.entry1_points }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+                        {% endif %}
                       </div>
                       <div class="match-player {% if match.winner_entry_id == match.entry2_id %}winner{% elif not match.entry2 %}bye{% endif %}">
                         <span>{{ match.entry2.short_label if match.entry2 else "—" }}</span>
-                        {% if match.live_score %}<span class="row-score row-score-live">{{ match.live_score[1] }}</span>{% endif %}
+                        {% if match.live_score %}
+                          <span class="row-score row-score-live">{{ match.live_score[1] }}</span>
+                        {% elif match.sets %}
+                          <span class="row-score">{% for s in match.sets %}{{ s.entry2_points }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+                        {% endif %}
                       </div>
-                      {% if match.score %}
-                        <div class="match-score">{{ match.score }}</div>
-                      {% endif %}
                     </div>
                   {% endfor %}
                 </div>
