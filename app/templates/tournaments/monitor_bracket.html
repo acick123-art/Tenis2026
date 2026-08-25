@@ -1,40 +1,82 @@
 {% extends "monitor_base.html" %}
 {% block title %}{{ tournament.name }} — Monitor{% endblock %}
+
+{% macro bracket_tree_node(node) %}
+  <div class="bracket-node">
+    {% if node.children %}
+      <div class="bracket-children{% if node.children|length == 1 %} single{% endif %}">
+        {% for child in node.children %}{{ bracket_tree_node(child) }}{% endfor %}
+      </div>
+    {% endif %}
+    {% set match = node.match %}
+    <div class="bracket-match-box">
+      {% if match.is_placement_leaf %}
+        <div class="rank-label">{{ match.rank_label }}</div>
+      {% endif %}
+      <div class="row {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
+        {{ match.entry1.display_name if match.entry1 else "—" }}
+      </div>
+      <div class="row {% if match.winner_entry_id == match.entry2_id %}winner{% elif not match.entry2 %}bye{% endif %}">
+        {{ match.entry2.display_name if match.entry2 else "—" }}
+      </div>
+      {% if match.sets %}
+        <div class="score">
+          {% for s in match.sets %}{{ s.entry1_points }}:{{ s.entry2_points }}{% if not loop.last %}, {% endif %}{% endfor %}
+        </div>
+      {% elif match.score %}
+        <div class="score">{{ match.score }}</div>
+      {% endif %}
+    </div>
+  </div>
+{% endmacro %}
+
 {% block content %}
   <div class="monitor-view">
     <h1>{{ tournament.name }}</h1>
     <p><span class="status-badge status-{{ tournament.status }}">{{ tournament.status }}</span></p>
 
     {% for section in bracket_sections %}
-      {% if bracket_sections|length > 1 %}<h2>{{ section.label }}</h2>{% endif %}
-      <div class="bracket">
-        {% for round_number in range(1, section.total_rounds + 1) %}
-          <div class="bracket-round">
-            <h3>
-              {% if section.ranked %}Kolo {{ round_number }}
-              {% elif round_number == section.total_rounds %}Finále
-              {% elif round_number == section.total_rounds - 1 %}Semifinále
-              {% elif round_number == section.total_rounds - 2 %}Čtvrtfinále
-              {% else %}Kolo {{ round_number }}
-              {% endif %}
-            </h3>
-            {% for match in section.rounds.get(round_number, []) %}
-              <div class="match-card">
-                {% if match.rank_label %}<div class="match-rank-label">{{ match.rank_label }}</div>{% endif %}
-                <div class="match-player {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
-                  <span>{{ match.entry1.display_name if match.entry1 else "—" }}</span>
-                </div>
-                <div class="match-player {% if match.winner_entry_id == match.entry2_id %}winner{% elif not match.entry2 %}bye{% endif %}">
-                  <span>{{ match.entry2.display_name if match.entry2 else "—" }}</span>
-                </div>
-                {% if match.score %}
-                  <div class="match-score">{{ match.score }}</div>
-                {% endif %}
-              </div>
+      {% if section.ranked %}
+        <h2>{{ section.monitor_label }}</h2>
+        <div class="bracket-tree-wrap">
+          {{ bracket_tree_node(section.render_groups[0].node) }}
+        </div>
+        {% if section.render_groups|length > 1 %}
+          <div class="bracket-groups-row">
+            {% for group in section.render_groups[1:] %}
+              <div class="bracket-tree-wrap">{{ bracket_tree_node(group.node) }}</div>
             {% endfor %}
           </div>
-        {% endfor %}
-      </div>
+        {% endif %}
+      {% else %}
+        {% if bracket_sections|length > 1 %}<h2>{{ section.label }}</h2>{% endif %}
+        <div class="bracket">
+          {% for round_number in range(1, section.total_rounds + 1) %}
+            <div class="bracket-round">
+              <h3>
+                {% if round_number == section.total_rounds %}Finále
+                {% elif round_number == section.total_rounds - 1 %}Semifinále
+                {% elif round_number == section.total_rounds - 2 %}Čtvrtfinále
+                {% else %}Kolo {{ round_number }}
+                {% endif %}
+              </h3>
+              {% for match in section.rounds.get(round_number, []) %}
+                <div class="match-card">
+                  <div class="match-player {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
+                    <span>{{ match.entry1.display_name if match.entry1 else "—" }}</span>
+                  </div>
+                  <div class="match-player {% if match.winner_entry_id == match.entry2_id %}winner{% elif not match.entry2 %}bye{% endif %}">
+                    <span>{{ match.entry2.display_name if match.entry2 else "—" }}</span>
+                  </div>
+                  {% if match.score %}
+                    <div class="match-score">{{ match.score }}</div>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
     {% endfor %}
 
     {% if results %}

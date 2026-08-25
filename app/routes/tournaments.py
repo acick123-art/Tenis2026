@@ -4,7 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import login_required
 
 from app.access_control import roles_required
-from app.bracket import build_bracket
+from app.bracket import bracket_render_groups, build_bracket
 from app.extensions import db
 from app.live_updates import notify_tournament
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, TournamentReferee, User
@@ -110,13 +110,15 @@ def _bracket_context(tournament):
     # relying on one Finále/Semifinále-style heading per round column.
     ranked = tournament.has_plate_bracket
     bracket_sections = [
-        {"label": Match.BRACKET_LABELS[Match.BRACKET_MAIN], "rounds": rounds_for(Match.BRACKET_MAIN),
-         "total_rounds": tournament.total_rounds, "ranked": ranked},
+        {"label": Match.BRACKET_LABELS[Match.BRACKET_MAIN], "monitor_label": "Velké finále",
+         "rounds": rounds_for(Match.BRACKET_MAIN), "total_rounds": tournament.total_rounds, "ranked": ranked,
+         "render_groups": bracket_render_groups(tournament, Match.BRACKET_MAIN) if ranked else []},
     ]
     if tournament.has_plate_bracket:
         bracket_sections.append({
-            "label": Match.BRACKET_LABELS[Match.BRACKET_PLATE], "rounds": rounds_for(Match.BRACKET_PLATE),
-            "total_rounds": tournament.plate_total_rounds, "ranked": ranked,
+            "label": Match.BRACKET_LABELS[Match.BRACKET_PLATE], "monitor_label": "Malé finále",
+            "rounds": rounds_for(Match.BRACKET_PLATE), "total_rounds": tournament.plate_total_rounds,
+            "ranked": ranked, "render_groups": bracket_render_groups(tournament, Match.BRACKET_PLATE),
         })
 
     results = sorted(tournament.results, key=lambda r: r.points, reverse=True)

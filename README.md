@@ -76,6 +76,13 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   vítěze i sestup poraženého do zápasu o horší umístění), ne jen postup
   vítěze jako u běžného pavouku. Turnaj je dohraný, až mají výsledek úplně
   všechny zápasy o umístění v obou pavoucích.
+
+  Na veřejném monitoru se takový turnaj zobrazí jako klasické pavoukové
+  schéma se spojnicemi mezi zápasy (ne jen seznam kol) - "Velké finále"
+  nahoře (postup až do finále, s vedlejšími krabičkami o 3., 5., 7. místo
+  atd. tam, kde v pavouku vznikají), "Malé finále" stejným způsobem níž.
+  Admin stránka turnaje si drží svůj current přehled po kolech (se
+  skórovacími tlačítky) - schéma se spojnicemi je jen pro veřejný monitor.
 - **Živé skórování** – bod po bodu s konfigurovatelnými pravidly na úrovni
   turnaje (na kolik bodů, rozdíl, tiebreak, počet setů), s okamžitým
   přenosem přes WebSockety (Flask-SocketIO) všem, kdo se na zápas dívají,

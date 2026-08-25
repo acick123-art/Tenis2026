@@ -1,4 +1,5 @@
 from app.bracket import (
+    bracket_render_groups,
     build_bracket,
     build_ranked_bracket,
     advance_ranked_result,
@@ -445,3 +446,74 @@ def test_retract_winner_only_affects_its_own_bracket(app):
     assert plate_final.winner_entry_id is None
     # untouched: no main-bracket match was ever finished, so nothing there to retract
     assert all(m.winner_entry_id is None for m in tournament.matches_in_round(1, bracket_type=Match.BRACKET_MAIN))
+
+
+def _count_nodes(node):
+    return 1 + sum(_count_nodes(child) for child in node["children"])
+
+
+def test_bracket_render_groups_shapes_an_8_entry_bracket_like_a_diagram(app):
+    tournament = Tournament(name="Diagram Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    players, entries = make_singles_entries(app, tournament, 8)
+
+    build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN)
+    db.session.commit()
+
+    groups = bracket_render_groups(tournament, Match.BRACKET_MAIN)
+    by_low = {g["rank_range_low"]: g for g in groups}
+
+    assert sorted(by_low.keys()) == [1, 3, 5, 7]
+
+    # rank_range_low=1: round1 (4) + semis (2) + final (1) = 7 matches,
+    # nested 3 deep - the "Velké finále" headline tree
+    final_group = by_low[1]["node"]
+    assert final_group["match"].rank_label == "Finále"
+    assert _count_nodes(final_group) == 7
+    assert len(final_group["children"]) == 2
+    assert len(final_group["children"][0]["children"]) == 2
+    assert final_group["children"][0]["children"][0]["children"] == []
+
+    # rank_range_low=3: the 3rd-place match stands alone - its semifinal
+    # feeders are NOT re-drawn here, since they already appear in the
+    # rank_range_low=1 tree above
+    third_place_group = by_low[3]["node"]
+    assert third_place_group["match"].rank_label == "O 3. místo"
+    assert third_place_group["children"] == []
+
+    # rank_range_low=5: the 5th/7th-place mini-bracket has its own fresh
+    # round1 (2 matches) feeding the O-5th leaf - a separate small tree
+    fifth_group = by_low[5]["node"]
+    assert fifth_group["match"].rank_label == "O 5. místo"
+    assert _count_nodes(fifth_group) == 3
+    assert len(fifth_group["children"]) == 2
+    assert fifth_group["children"][0]["children"] == []
+
+    # rank_range_low=7: O-7th stands alone too, fed (via lose-links) by the
+    # same round1 matches already drawn under rank_range_low=5
+    seventh_group = by_low[7]["node"]
+    assert seventh_group["match"].rank_label == "O 7. místo"
+    assert seventh_group["children"] == []
+
+
+def test_bracket_render_groups_offsets_plate_ranks_past_main(app):
+    tournament = Tournament(name="Diagram Plate Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    players, entries = make_singles_entries(app, tournament, 4)
+
+    build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_PLATE, rank_offset=9)
+    db.session.commit()
+
+    groups = bracket_render_groups(tournament, Match.BRACKET_PLATE)
+    by_low = {g["rank_range_low"]: g for g in groups}
+
+    assert sorted(by_low.keys()) == [9, 11]
+    ninth_group = by_low[9]["node"]
+    assert ninth_group["match"].rank_label == "O 9. místo"
+    assert _count_nodes(ninth_group) == 3  # its own round1 (2) + the leaf
+
+    eleventh_group = by_low[11]["node"]
+    assert eleventh_group["match"].rank_label == "O 11. místo"
+    assert eleventh_group["children"] == []

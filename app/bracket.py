@@ -352,6 +352,61 @@ def _ranked_placements(tournament, bracket_type):
     return placements
 
 
+def bracket_render_groups(tournament, bracket_type):
+    """Partition a fully ranked bracket_type's matches into displayable
+    "groups" for a classic bracket-tree diagram (see monitor_bracket.html):
+    one nested win/lose tree per distinct rank_range_low, e.g. for an
+    8-entry main draw - the round1/semis/final chain (all sharing
+    rank_range_low=1), the 3rd-place match on its own (rank_range_low=3),
+    and the 5th/7th-place mini-bracket (rank_range_low=5) as a separate
+    small tree.
+
+    Every match's *own* two rank_range_low siblings are exactly the two
+    matches whose winner/loser feeds it (found via next_match_win_id /
+    next_match_lose_id) - a match reached from a *different*
+    rank_range_low (e.g. the semifinals feeding the 3rd-place match via
+    their losers) is deliberately left un-recursed-into: those semifinals
+    are already being drawn as part of the rank_range_low=1 tree, so this
+    is what keeps a diagram from drawing the same match box twice.
+
+    Returns a list of {"rank_range_low": int, "node": node} dicts sorted
+    by rank_range_low ascending (index 0 is the bracket's own headline
+    tree - "Velké/Malé finále"). Each node is {"match": Match, "children":
+    [node, ...]} with 0 or 2 children.
+    """
+    matches = [
+        m for m in tournament.matches
+        if m.phase == Match.PHASE_BRACKET and m.bracket_type == bracket_type and m.is_ranked
+    ]
+
+    feeders_of = {}
+    for m in matches:
+        for target_id in (m.next_match_win_id, m.next_match_lose_id):
+            if target_id is not None:
+                feeders_of.setdefault(target_id, []).append(m)
+    for feeders in feeders_of.values():
+        feeders.sort(key=lambda m: m.slot)
+
+    def build_node(match):
+        children = [
+            build_node(feeder) for feeder in feeders_of.get(match.id, [])
+            if feeder.rank_range_low == match.rank_range_low
+        ]
+        return {"match": match, "children": children}
+
+    by_low = {}
+    for m in matches:
+        by_low.setdefault(m.rank_range_low, []).append(m)
+
+    groups = []
+    for low, group_matches in by_low.items():
+        root = max(group_matches, key=lambda m: m.round)
+        groups.append({"rank_range_low": low, "node": build_node(root)})
+
+    groups.sort(key=lambda g: g["rank_range_low"])
+    return groups
+
+
 def points_for_rank(rank):
     return max(RANK_POINTS_START - (rank - 1) * RANK_POINTS_STEP, RANK_POINTS_FLOOR)
 
