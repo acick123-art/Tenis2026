@@ -7,7 +7,7 @@ built by hand in Excel and pasted in as a static export. Here,
 standings the group tables are computed from.
 """
 
-from app.bracket import build_bracket
+from app.bracket import build_bracket, build_ranked_bracket
 from app.models import Match
 from app.scoring_engine import get_score_summary
 
@@ -150,23 +150,27 @@ def build_crosstable(group):
     return {"entries": [row["entry"] for row in rows], "grid": grid}
 
 
-def seed_bracket_from_groups(tournament, advance_per_group=None, main_bracket_size=None):
-    """Take the top `advance_per_group` finishers of every group and seed
-    them into a fresh single-elimination bracket.
+def seed_bracket_from_groups(tournament, main_per_group=None, plate_per_group=0):
+    """Take the top finishers of every group and seed them into a fresh
+    bracket - or, when `plate_per_group` is given, into two: the top
+    `main_per_group` of every group into the main ("velký") bracket, and
+    the next `plate_per_group` of every group into a second, independent
+    plate ("malý") bracket, instead of just dropping out of the
+    tournament. Leave `plate_per_group` at its default (0) for the
+    traditional single-bracket behaviour.
 
-    Seeding order: all group winners (in group-name order), then all
-    runners-up, and so on. Combined with the standard bracket seeding
-    formula this keeps group-mates apart in round 1 for the common
-    power-of-two case, but isn't a general guarantee for uneven group
-    sizes or byes - a full group-stage-rematch-avoidance draw is out of
-    scope here.
+    Seeding order within each bracket: all group winners (in group-name
+    order), then all runners-up, and so on. Combined with the standard
+    bracket seeding formula this keeps group-mates apart in round 1 for
+    the common power-of-two case, but isn't a general guarantee for uneven
+    group sizes or byes - a full group-stage-rematch-avoidance draw is out
+    of scope here.
 
-    If `main_bracket_size` is given and smaller than the total number of
-    qualifiers, only the top `main_bracket_size` of them (by that same
-    seeding order) go into the main ("velký") bracket - the rest are seeded
-    into a second, independent plate/consolation ("malý") bracket instead
-    of just dropping out of the tournament. Leave it None (or >= the total
-    qualifier count) for the traditional single-bracket behaviour.
+    With a plate bracket, both brackets become fully ranked (see
+    build_ranked_bracket): every entrant gets an exact, distinct overall
+    placement - the main bracket's N entrants place 1st..Nth, the plate
+    bracket's continue on from N+1st. Without one, the main bracket stays
+    the simpler "how many rounds did you survive" placement buckets.
     """
     groups = sorted(tournament.groups, key=lambda g: g.name)
     if not groups:
@@ -178,31 +182,36 @@ def seed_bracket_from_groups(tournament, advance_per_group=None, main_bracket_si
     if unfinished:
         raise ValueError("Ve skupinách jsou ještě nedohrané zápasy.")
 
-    n = advance_per_group or tournament.advance_per_group or 2
+    main_n = main_per_group if main_per_group is not None else (tournament.advance_per_group or 2)
+    plate_n = plate_per_group or 0
 
-    seeded_entries = []
-    for rank_index in range(n):
-        for group in groups:
-            standings = compute_standings(group)
-            if rank_index < len(standings):
-                seeded_entries.append(standings[rank_index]["entry"])
+    standings_by_group = {group.id: compute_standings(group) for group in groups}
 
-    if len(seeded_entries) < 2:
+    def entries_for_ranks(rank_start, rank_count):
+        picked = []
+        for rank_index in range(rank_start, rank_start + rank_count):
+            for group in groups:
+                standings = standings_by_group[group.id]
+                if rank_index < len(standings):
+                    picked.append(standings[rank_index]["entry"])
+        return picked
+
+    main_entries = entries_for_ranks(0, main_n)
+    if len(main_entries) < 2:
         raise ValueError("Ze skupin nepostupuje dost týmů pro pavouk.")
 
-    if main_bracket_size is None or main_bracket_size >= len(seeded_entries):
-        build_bracket(tournament, seeded_entries, bracket_type=Match.BRACKET_MAIN)
-        return seeded_entries
+    if plate_n <= 0:
+        build_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN)
+        return main_entries
 
-    if main_bracket_size < 2:
-        raise ValueError("Velký pavouk musí mít aspoň 2 týmy.")
-
-    plate_entries = seeded_entries[main_bracket_size:]
+    plate_entries = entries_for_ranks(main_n, plate_n)
     if len(plate_entries) == 1:
-        raise ValueError(
-            "Do malého pavouka by zbyl jen 1 tým - uprav počet týmů pro velký pavouk."
-        )
+        raise ValueError("Do malého pavouka by postoupil jen 1 tým - uprav počty postupujících.")
+    if not plate_entries:
+        raise ValueError("Do malého pavouka nepostupuje žádný tým - uprav počty postupujících.")
 
-    build_bracket(tournament, seeded_entries[:main_bracket_size], bracket_type=Match.BRACKET_MAIN)
-    build_bracket(tournament, plate_entries, bracket_type=Match.BRACKET_PLATE)
-    return seeded_entries
+    build_ranked_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN, rank_offset=1)
+    build_ranked_bracket(
+        tournament, plate_entries, bracket_type=Match.BRACKET_PLATE, rank_offset=len(main_entries) + 1
+    )
+    return main_entries + plate_entries

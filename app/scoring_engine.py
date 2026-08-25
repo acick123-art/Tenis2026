@@ -18,7 +18,15 @@ by this same function.
 
 from datetime import datetime
 
-from app.bracket import advance_winner, finalize_tournament, get_match, is_tournament_complete, retract_winner
+from app.bracket import (
+    advance_ranked_result,
+    advance_winner,
+    finalize_tournament,
+    get_match,
+    is_tournament_complete,
+    retract_ranked_result,
+    retract_winner,
+)
 from app.extensions import db
 from app.models import Match, MatchSet, PlayerTournamentResult, Point, Tournament
 
@@ -145,7 +153,10 @@ def add_point(match, entry_id):
 
         if sets_won_entry1 >= sets_to_win or sets_won_entry2 >= sets_to_win:
             if match.phase == Match.PHASE_BRACKET:
-                advance_winner(tournament, match, entry_id)
+                if match.is_ranked:
+                    advance_ranked_result(tournament, match, entry_id)
+                else:
+                    advance_winner(tournament, match, entry_id)
                 if is_tournament_complete(tournament):
                     finalize_tournament(tournament)
             else:
@@ -206,7 +217,10 @@ def undo_last_point(match):
     if match.is_finished:
         if match.phase == Match.PHASE_BRACKET:
             try:
-                retract_winner(match.tournament, match)
+                if match.is_ranked:
+                    retract_ranked_result(match.tournament, match)
+                else:
+                    retract_winner(match.tournament, match)
             except ValueError as exc:
                 raise ScoringError(str(exc)) from exc
         else:
@@ -262,6 +276,35 @@ def _cascade_reset_bracket_descendants(tournament, match):
         next_match.entry2_id = None
 
 
+def _cascade_reset_ranked_descendants(tournament, match):
+    """Ranked-bracket counterpart of _cascade_reset_bracket_descendants:
+    a match's result routes down TWO chains here (the winner keeps
+    playing for a better placement, the loser for a worse one, instead of
+    being simply eliminated), so both have to be walked and cleared.
+    """
+    for next_match_id, fills_entry1 in (
+        (match.next_match_win_id, match.win_fills_entry1),
+        (match.next_match_lose_id, match.lose_fills_entry1),
+    ):
+        if next_match_id is None:
+            continue
+        next_match = db.session.get(Match, next_match_id)
+        if next_match.is_finished:
+            _cascade_reset_ranked_descendants(tournament, next_match)
+            _clear_match_result(next_match)
+        elif next_match.started:
+            _clear_match_result(next_match)
+
+        if fills_entry1:
+            next_match.entry1_id = None
+        else:
+            next_match.entry2_id = None
+
+    if match.is_placement_leaf and tournament.status == Tournament.STATUS_COMPLETED:
+        PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).delete()
+        tournament.status = Tournament.STATUS_IN_PROGRESS
+
+
 def reset_match_result(match):
     """Wipe a finished match's recorded result entirely - every point and
     set, the winner, the started flag - so an admin can have it rescored
@@ -284,6 +327,9 @@ def reset_match_result(match):
         raise ScoringError("Zápas ještě nemá zapsaný výsledek k opravě.")
 
     if match.phase == Match.PHASE_BRACKET:
-        _cascade_reset_bracket_descendants(match.tournament, match)
+        if match.is_ranked:
+            _cascade_reset_ranked_descendants(match.tournament, match)
+        else:
+            _cascade_reset_bracket_descendants(match.tournament, match)
 
     _clear_match_result(match)

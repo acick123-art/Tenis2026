@@ -134,20 +134,27 @@
     <div class="card">
       <h2>Generovat pavouk ze skupin</h2>
       {% if all_group_matches_finished %}
-        <p>Do pavouku postoupí nejlepší {{ tournament.advance_per_group or 2 }} z každé skupiny podle tabulky výše
-          (celkem {{ total_qualifiers }} {{ "týmů" if tournament.is_doubles else "hráčů" }}).</p>
+        <p>Ze skupin postupují týmy podle pořadí v tabulce výše (celkem {{ total_qualifiers }}
+          {{ "týmů" if tournament.is_doubles else "hráčů" }} při výchozím nastavení).</p>
         {% if not tournament.referee_assignments %}
           <p class="match-score">Nejdřív je potřeba přiřadit aspoň jednoho rozhodčího.</p>
         {% endif %}
         <form method="post" action="{{ url_for('tournaments.generate_bracket_from_groups', tournament_id=tournament.id) }}"
               onsubmit="return confirm('Vygenerovat pavouk z výsledků skupin?');">
           {{ csrf_field() }}
-          <label for="main_bracket_size">Kolik z nich půjde do velkého pavouka (nepovinné)</label>
-          <input class="field" type="number" id="main_bracket_size" name="main_bracket_size"
-                 min="2" max="{{ total_qualifiers }}" placeholder="všichni ({{ total_qualifiers }})">
+          <label for="main_per_group">Kolik týmů z KAŽDÉ skupiny do velkého pavouka</label>
+          <input class="field" type="number" id="main_per_group" name="main_per_group"
+                 min="1" max="{{ smallest_group_size }}" value="{{ tournament.advance_per_group or 2 }}">
+
+          <label for="plate_per_group">Kolik dalších týmů z KAŽDÉ skupiny do malého pavouka (nepovinné)</label>
+          <input class="field" type="number" id="plate_per_group" name="plate_per_group"
+                 min="0" max="{{ smallest_group_size }}" value="0">
           <p class="field-hint">
-            Nech prázdné pro jeden pavouk pro všechny postupující. Zadáš-li menší číslo,
-            zbylí postupující (podle pořadí v tabulce) půjdou do samostatného malého pavouka.
+            Nech malý pavouk na 0 pro jeden pavouk pro všechny postupující (jako dřív). Zadáš-li
+            víc, další týmy z každé skupiny (hned za těmi, co jdou do velkého) postoupí do
+            samostatného malého pavouka - oba pavouky se pak odehrají tak, aby vyšlo přesné
+            pořadí pro každého (1. místo, 2. místo, ... až po poslední místo v malém pavouku),
+            ne jen kdo z nich vyhrál.
           </p>
           <button class="btn" type="submit" {% if not tournament.referee_assignments %}disabled{% endif %}>
             Vygenerovat pavouk

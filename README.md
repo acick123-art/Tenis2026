@@ -55,16 +55,27 @@ přihlašování s rolemi a živé skórování zápasů v reálném čase.
   skupině – živě bod po bodu (žádné samostatné „zapsat ručně“ bez
   skutečného skóre po setech), stejně pro admina, editora i rozhodčího.
 - **Velký a malý pavouk** – při generování pavouku ze skupin lze volitelně
-  zadat, kolik z postupujících půjde do velkého (hlavního) pavouku; zbytek
-  (podle pořadí, jak postoupili ze skupin) se automaticky rozehraje ve
-  vlastním, nezávislém malém pavouku místo aby ze soutěže úplně vypadli.
-  Oba pavouky se skórují a opravují stejně a nezávisle na sobě. Turnaj je
-  dohraný, až mají finále obou pavouků vítěze. Vítěz malého pavouku dostává
-  do žebříčku stejný počet bodů jako vítěz velkého („Champion“), jen s jiným
-  označením umístění („Vítěz malého pavouka“), aby bylo na žebříčku jasné,
-  že nejde o skutečného vítěze turnaje; ostatní umístění v malém pavouku
-  mají u sebe v závorce „(malý pavouk)“. Nezadá-li se nic, chová se to jako
-  dřív – jeden pavouk pro všechny postupující.
+  zadat dvě čísla: kolik týmů z KAŽDÉ skupiny půjde do velkého pavouku a
+  kolik dalších do malého. Zbylí postupující (podle pořadí, jak skončili ve
+  skupině) se pak rozehrají ve vlastním, nezávislém malém pavouku místo aby
+  ze soutěže úplně vypadli. Nezadá-li se malý pavouk (necháno na 0), chová
+  se to jako dřív – jeden pavouk pro všechny postupující, s běžným
+  bodováním podle toho, v jakém kole kdo vypadl (Champion/Runner-up/
+  Semifinalista/...).
+
+  Jakmile má turnaj malý pavouk, oba pavouky se automaticky odehrají tak,
+  aby vyšlo přesné pořadí pro úplně každého, ne jen kdo vyhrál – u každého
+  kola navíc k běžnému postupu do dalšího kola hrají i poražení mezi sebou
+  o umístění (zápas o 3. místo, o 5. místo, o 7. místo atd.), stejně jako u
+  klasických turnajů s kompletním pořadím. Velký pavouk s N týmy obsadí
+  místa 1. až N., malý pavouk na něj plynule naváže od N+1. místa dál – tzn.
+  žádné umístění v malém pavouku nikdy nepředběhne žádné umístění ve velkém.
+  Zápasy o umístění se skórují a opravují úplně stejně jako běžné zápasy
+  (živě bod po bodu, s možností opravy admina) – oprava jednoho zápasu
+  zkaskádovaně zruší i výsledky navazujících zápasů v OBOU směrech (postup
+  vítěze i sestup poraženého do zápasu o horší umístění), ne jen postup
+  vítěze jako u běžného pavouku. Turnaj je dohraný, až mají výsledek úplně
+  všechny zápasy o umístění v obou pavoucích.
 - **Živé skórování** – bod po bodu s konfigurovatelnými pravidly na úrovni
   turnaje (na kolik bodů, rozdíl, tiebreak, počet setů), s okamžitým
   přenosem přes WebSockety (Flask-SocketIO) všem, kdo se na zápas dívají,

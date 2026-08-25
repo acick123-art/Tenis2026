@@ -56,7 +56,7 @@ def test_generate_bracket_from_groups_via_http(admin_client, app):
     assert "Finále".encode() in bracket_view.data
 
 
-def test_generate_bracket_from_groups_with_main_bracket_size_splits_into_plate(admin_client, app):
+def test_generate_bracket_from_groups_with_per_group_split_makes_a_plate_bracket(admin_client, app):
     client = admin_client
     client.post("/tournaments/new", data={"name": "SplitBracket", "event_date": "", "format": "singles"})
     tournament = Tournament.query.filter_by(name="SplitBracket").first()
@@ -88,8 +88,10 @@ def test_generate_bracket_from_groups_with_main_bracket_size_splits_into_plate(a
         match.winner_entry_id = match.entry1_id
     db.session.commit()
 
+    # top 2 of each group into the main bracket, the 3rd of each group into the plate
     resp = client.post(
-        f"/tournaments/{tournament.id}/bracket/from-groups", data={"main_bracket_size": "4"}
+        f"/tournaments/{tournament.id}/bracket/from-groups",
+        data={"main_per_group": "2", "plate_per_group": "1"},
     )
     assert resp.status_code == 302
 
@@ -102,3 +104,4 @@ def test_generate_bracket_from_groups_with_main_bracket_size_splits_into_plate(a
     assert view.status_code == 200
     assert "Velký pavouk".encode() in view.data
     assert "Malý pavouk".encode() in view.data
+    assert "O 3. místo".encode() in view.data  # fully ranked - a real 3rd-place match exists

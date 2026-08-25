@@ -1,10 +1,13 @@
 from app.bracket import (
     build_bracket,
+    build_ranked_bracket,
+    advance_ranked_result,
     advance_winner,
     finalize_tournament,
     generate_seeding,
     is_tournament_complete,
     next_power_of_two,
+    retract_ranked_result,
 )
 from app.extensions import db
 from app.models import Match, Player, PlayerTournamentResult, Tournament, TournamentEntry
@@ -201,77 +204,39 @@ def test_full_doubles_tournament_credits_both_players(app):
     assert len(semifinalist_rows) == 4  # 2 teams x 2 players
 
 
-def test_plate_bracket_is_independent_of_main_bracket_numbering(app):
-    tournament = Tournament(name="Plate Cup")
+def test_build_ranked_bracket_gives_every_entrant_a_distinct_placement(app):
+    tournament = Tournament(name="Ranked Cup")
     db.session.add(tournament)
     db.session.commit()
-    players, entries = make_singles_entries(app, tournament, 6)
-    main_entries, plate_entries = entries[:4], entries[4:]
+    players, entries = make_singles_entries(app, tournament, 4)
 
-    build_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN)
-    build_bracket(tournament, plate_entries, bracket_type=Match.BRACKET_PLATE)
+    build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN)
     db.session.commit()
 
-    assert tournament.total_rounds == 2  # main: 4 entries
-    assert tournament.plate_total_rounds == 1  # plate: 2 entries
-    assert tournament.has_plate_bracket is True
+    assert tournament.total_rounds == 2
+    round1 = tournament.matches_in_round(1, bracket_type=Match.BRACKET_MAIN)
+    assert len(round1) == 2
+    for m in round1:
+        assert (m.rank_range_low, m.rank_range_high) == (1, 4)
+        assert not m.is_placement_leaf
 
-    # both brackets have their own round-1/slot-0 match without clashing
-    main_r1 = Match.query.filter_by(
-        tournament_id=tournament.id, bracket_type=Match.BRACKET_MAIN, round=1, slot=0
-    ).one()
-    plate_r1 = Match.query.filter_by(
-        tournament_id=tournament.id, bracket_type=Match.BRACKET_PLATE, round=1, slot=0
-    ).one()
-    assert main_r1.id != plate_r1.id
-    assert {main_r1.entry1_id, main_r1.entry2_id} <= {e.id for e in main_entries}
-    assert {plate_r1.entry1_id, plate_r1.entry2_id} == {e.id for e in plate_entries}
-
-
-def test_is_tournament_complete_requires_both_brackets_finished(app):
-    tournament = Tournament(name="Two Brackets Cup")
-    db.session.add(tournament)
-    db.session.commit()
-    players, entries = make_singles_entries(app, tournament, 6)
-    main_entries, plate_entries = entries[:4], entries[4:]
-
-    build_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN)
-    build_bracket(tournament, plate_entries, bracket_type=Match.BRACKET_PLATE)
+    for m in round1:
+        advance_ranked_result(tournament, m, m.entry1_id)
     db.session.commit()
 
-    for match in tournament.matches_in_round(1, bracket_type=Match.BRACKET_MAIN):
-        advance_winner(tournament, match, match.entry1_id)
-    main_final = tournament.matches_in_round(2, bracket_type=Match.BRACKET_MAIN)[0]
-    advance_winner(tournament, main_final, main_final.entry1_id)
-    db.session.commit()
+    round2 = tournament.matches_in_round(2, bracket_type=Match.BRACKET_MAIN)
+    assert len(round2) == 2  # final + 3rd place match
+    final = next(m for m in round2 if m.rank_range_low == 1)
+    third_place = next(m for m in round2 if m.rank_range_low == 3)
+    assert final.is_placement_leaf and third_place.is_placement_leaf
+    assert final.is_ready and third_place.is_ready
+    assert final.rank_label == "Finále"
+    assert third_place.rank_label == "O 3. místo"
 
-    assert not is_tournament_complete(tournament)  # plate bracket still unplayed
+    assert not is_tournament_complete(tournament)
 
-    plate_final = tournament.matches_in_round(1, bracket_type=Match.BRACKET_PLATE)[0]
-    advance_winner(tournament, plate_final, plate_final.entry1_id)
-    db.session.commit()
-
-    assert is_tournament_complete(tournament)
-
-
-def test_finalize_tournament_credits_plate_placements_with_a_distinct_label(app):
-    tournament = Tournament(name="Plate Points Cup")
-    db.session.add(tournament)
-    db.session.commit()
-    players, entries = make_singles_entries(app, tournament, 6)
-    main_entries, plate_entries = entries[:4], entries[4:]
-
-    build_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN)
-    build_bracket(tournament, plate_entries, bracket_type=Match.BRACKET_PLATE)
-    db.session.commit()
-
-    for match in tournament.matches_in_round(1, bracket_type=Match.BRACKET_MAIN):
-        advance_winner(tournament, match, match.entry1_id)
-    main_final = tournament.matches_in_round(2, bracket_type=Match.BRACKET_MAIN)[0]
-    advance_winner(tournament, main_final, main_final.entry1_id)
-
-    plate_final = tournament.matches_in_round(1, bracket_type=Match.BRACKET_PLATE)[0]
-    advance_winner(tournament, plate_final, plate_final.entry1_id)
+    advance_ranked_result(tournament, final, final.entry1_id)
+    advance_ranked_result(tournament, third_place, third_place.entry1_id)
     db.session.commit()
 
     assert is_tournament_complete(tournament)
@@ -279,19 +244,183 @@ def test_finalize_tournament_credits_plate_placements_with_a_distinct_label(app)
     db.session.commit()
 
     results = PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).all()
-    assert len(results) == 6  # 4 main + 2 plate entrants, all singles
+    assert len(results) == 4
+    placements = {r.player_id: (r.placement, r.points) for r in results}
 
-    champion = next(r for r in results if r.placement == "Champion")
-    assert champion.points == 100
-    assert champion.player_id == next(e.player_id for e in main_entries if e.id == main_final.entry1_id)
+    def player_of(entry_id):
+        return next(e.player_id for e in entries if e.id == entry_id)
 
-    plate_champion = next(r for r in results if r.placement == "Vítěz malého pavouka")
-    assert plate_champion.points == 100  # same scale as the main bracket champion
-    assert plate_champion.player_id == next(e.player_id for e in plate_entries if e.id == plate_final.entry1_id)
+    assert placements[player_of(final.entry1_id)] == ("1. místo", 100)
+    assert placements[player_of(final.entry2_id)] == ("2. místo", 90)
+    assert placements[player_of(third_place.entry1_id)] == ("3. místo", 80)
+    assert placements[player_of(third_place.entry2_id)] == ("4. místo", 70)
 
-    plate_runner_up = next(r for r in results if r.placement == "Runner-up (malý pavouk)")
-    assert plate_runner_up.points == 60
-    assert plate_runner_up.player_id == next(e.player_id for e in plate_entries if e.id == plate_final.loser_entry_id)
+
+def test_ranked_bracket_bye_auto_resolves_and_ranks_everyone(app):
+    tournament = Tournament(name="Ranked Bye Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    players, entries = make_singles_entries(app, tournament, 3)
+
+    build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN)
+    db.session.commit()
+
+    round1 = tournament.matches_in_round(1, bracket_type=Match.BRACKET_MAIN)
+    real_match = next(m for m in round1 if not m.is_bye)
+    bye_match = next(m for m in round1 if m.is_bye)
+    assert bye_match.winner_entry_id is not None  # auto-resolved immediately at build time
+
+    advance_ranked_result(tournament, real_match, real_match.entry1_id)
+    db.session.commit()
+
+    round2 = tournament.matches_in_round(2, bracket_type=Match.BRACKET_MAIN)
+    final = next(m for m in round2 if m.rank_range_low == 1)
+    third_place = next(m for m in round2 if m.rank_range_low == 3)
+
+    # the "3rd place match" auto-resolves too: the real match's loser has
+    # no one left to play, since the other 3rd-place slot was always a
+    # phantom (the round-1 bye's nonexistent loser)
+    assert third_place.winner_entry_id == real_match.loser_entry_id
+    assert third_place.entry1_id is None  # no real 4th-place entrant exists
+
+    assert final.is_ready
+    advance_ranked_result(tournament, final, final.entry1_id)
+    db.session.commit()
+
+    assert is_tournament_complete(tournament)
+    finalize_tournament(tournament)
+    db.session.commit()
+
+    results = PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).all()
+    assert len(results) == 3  # only 3 real entrants - no 4th place awarded to anyone
+    assert {r.placement for r in results} == {"1. místo", "2. místo", "3. místo"}
+
+
+def test_ranked_bracket_handles_sparse_byes_across_multiple_tiers(app):
+    """5 entries in an 8-slot bracket: byes reach past round 1, so some
+    placement matches only ever have one possible real side - this must
+    still resolve everyone to a distinct, gapless placement 1-5."""
+    tournament = Tournament(name="Ranked Sparse Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    players, entries = make_singles_entries(app, tournament, 5)
+
+    build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN)
+    db.session.commit()
+
+    for _ in range(20):  # generous bound - a handful of rounds is all this needs
+        ready = [
+            m for m in Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET).all()
+            if m.is_ready
+        ]
+        if not ready:
+            break
+        for m in ready:
+            advance_ranked_result(tournament, m, m.entry1_id)
+        db.session.commit()
+
+    assert is_tournament_complete(tournament)
+    finalize_tournament(tournament)
+    db.session.commit()
+
+    results = PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).all()
+    assert len(results) == 5  # every real entrant placed, exactly once
+    ranks = sorted(int(r.placement.split(".")[0]) for r in results)
+    assert ranks == [1, 2, 3, 4, 5]  # no gaps, no duplicates
+
+
+def test_is_tournament_complete_requires_both_ranked_brackets_finished(app):
+    tournament = Tournament(name="Two Ranked Brackets Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    players, entries = make_singles_entries(app, tournament, 6)
+    main_entries, plate_entries = entries[:4], entries[4:]
+
+    build_ranked_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN, rank_offset=1)
+    build_ranked_bracket(tournament, plate_entries, bracket_type=Match.BRACKET_PLATE, rank_offset=5)
+    db.session.commit()
+
+    def play_out(bracket_type):
+        for _ in range(10):
+            ready = [
+                m for m in Match.query.filter_by(tournament_id=tournament.id, bracket_type=bracket_type).all()
+                if m.is_ready
+            ]
+            if not ready:
+                break
+            for m in ready:
+                advance_ranked_result(tournament, m, m.entry1_id)
+            db.session.commit()
+
+    play_out(Match.BRACKET_MAIN)
+    assert not is_tournament_complete(tournament)  # plate bracket still unplayed
+
+    play_out(Match.BRACKET_PLATE)
+    assert is_tournament_complete(tournament)
+
+
+def test_finalize_tournament_ranked_mode_offsets_plate_placements_past_main(app):
+    tournament = Tournament(name="Ranked Offset Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    players, entries = make_singles_entries(app, tournament, 6)
+    main_entries, plate_entries = entries[:4], entries[4:]
+
+    build_ranked_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN, rank_offset=1)
+    build_ranked_bracket(
+        tournament, plate_entries, bracket_type=Match.BRACKET_PLATE, rank_offset=len(main_entries) + 1
+    )
+    db.session.commit()
+
+    for bracket_type in (Match.BRACKET_MAIN, Match.BRACKET_PLATE):
+        for _ in range(10):
+            ready = [
+                m for m in Match.query.filter_by(tournament_id=tournament.id, bracket_type=bracket_type).all()
+                if m.is_ready
+            ]
+            if not ready:
+                break
+            for m in ready:
+                advance_ranked_result(tournament, m, m.entry1_id)
+            db.session.commit()
+
+    finalize_tournament(tournament)
+    db.session.commit()
+
+    results = PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).all()
+    assert len(results) == 6
+    ranks = sorted(int(r.placement.split(".")[0]) for r in results)
+    assert ranks == [1, 2, 3, 4, 5, 6]  # the plate's 2 entrants continue on from the main's 4
+
+    main_player_ids = {e.player_id for e in main_entries}
+    plate_player_ids = {e.player_id for e in plate_entries}
+    main_points = [r.points for r in results if r.player_id in main_player_ids]
+    plate_points = [r.points for r in results if r.player_id in plate_player_ids]
+    assert min(main_points) > max(plate_points)  # every plate placement scores worse than every main one
+
+
+def test_retract_ranked_result_reverts_a_leaf_match(app):
+    tournament = Tournament(name="Ranked Retract Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    players, entries = make_singles_entries(app, tournament, 4)
+
+    build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN)
+    db.session.commit()
+
+    for m in tournament.matches_in_round(1, bracket_type=Match.BRACKET_MAIN):
+        advance_ranked_result(tournament, m, m.entry1_id)
+    db.session.commit()
+
+    final = next(m for m in tournament.matches_in_round(2, bracket_type=Match.BRACKET_MAIN) if m.rank_range_low == 1)
+    advance_ranked_result(tournament, final, final.entry1_id)
+    db.session.commit()
+    assert final.winner_entry_id is not None
+
+    retract_ranked_result(tournament, final)
+    db.session.commit()
+
+    assert final.winner_entry_id is None
 
 
 def test_retract_winner_only_affects_its_own_bracket(app):

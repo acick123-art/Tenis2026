@@ -78,6 +78,7 @@ def _group_stage_context(tournament):
     total_qualifiers = sum(
         min(tournament.advance_per_group or 2, len(group.entries)) for group in groups
     )
+    smallest_group_size = min((len(group.entries) for group in groups), default=0)
     return {
         "courts": courts,
         "groups": groups,
@@ -86,6 +87,7 @@ def _group_stage_context(tournament):
         "standings_by_group": standings_by_group,
         "crosstables_by_group": crosstables_by_group,
         "all_group_matches_finished": all_group_matches_finished,
+        "smallest_group_size": smallest_group_size,
         "total_qualifiers": total_qualifiers,
     }
 
@@ -101,14 +103,20 @@ def _bracket_context(tournament):
             matches.sort(key=lambda m: m.slot)
         return rounds
 
+    # A plate bracket always means both brackets are fully ranked (see
+    # seed_bracket_from_groups/build_ranked_bracket) - a round can then hold
+    # several different placement matches at once (a final, a 3rd-place
+    # match, ...), so each match card is labeled individually instead of
+    # relying on one Finále/Semifinále-style heading per round column.
+    ranked = tournament.has_plate_bracket
     bracket_sections = [
         {"label": Match.BRACKET_LABELS[Match.BRACKET_MAIN], "rounds": rounds_for(Match.BRACKET_MAIN),
-         "total_rounds": tournament.total_rounds},
+         "total_rounds": tournament.total_rounds, "ranked": ranked},
     ]
     if tournament.has_plate_bracket:
         bracket_sections.append({
             "label": Match.BRACKET_LABELS[Match.BRACKET_PLATE], "rounds": rounds_for(Match.BRACKET_PLATE),
-            "total_rounds": tournament.plate_total_rounds,
+            "total_rounds": tournament.plate_total_rounds, "ranked": ranked,
         })
 
     results = sorted(tournament.results, key=lambda r: r.points, reverse=True)
@@ -516,10 +524,11 @@ def generate_bracket_from_groups(tournament_id):
         flash("Před vygenerováním pavouku je potřeba přiřadit aspoň jednoho rozhodčího.", "error")
         return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
-    main_bracket_size = request.form.get("main_bracket_size", type=int)
+    main_per_group = request.form.get("main_per_group", type=int)
+    plate_per_group = request.form.get("plate_per_group", type=int) or 0
 
     try:
-        seed_bracket_from_groups(tournament, main_bracket_size=main_bracket_size)
+        seed_bracket_from_groups(tournament, main_per_group=main_per_group, plate_per_group=plate_per_group)
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))

@@ -149,10 +149,12 @@ def test_seed_bracket_from_groups_splits_into_main_and_plate_brackets(app):
     for match in Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP).all():
         finish_match_directly(match, 6, 3, match.entry1_id)
 
-    seeded = seed_bracket_from_groups(tournament, main_bracket_size=4)
+    # top 2 of each group (4 total) into the main bracket, the 3rd of each
+    # group (2 total) into the plate bracket
+    seeded = seed_bracket_from_groups(tournament, main_per_group=2, plate_per_group=1)
     db.session.commit()
 
-    assert len(seeded) == 6  # 2 groups x advance_per_group=3
+    assert len(seeded) == 6  # 2 groups x 3 qualifiers each
     assert tournament.total_rounds == 2  # main bracket: 4 entries -> 2 rounds
     assert tournament.plate_total_rounds == 1  # plate bracket: 2 entries -> 1 round
     assert tournament.has_plate_bracket is True
@@ -163,8 +165,9 @@ def test_seed_bracket_from_groups_splits_into_main_and_plate_brackets(app):
     plate_matches = Match.query.filter_by(
         tournament_id=tournament.id, phase=Match.PHASE_BRACKET, bracket_type=Match.BRACKET_PLATE
     ).all()
-    assert len(main_matches) == 3  # 2 semis + 1 final
-    assert len(plate_matches) == 1  # single plate final
+    assert len(main_matches) == 4  # 2 semis + final + 3rd-place match (fully ranked)
+    assert len(plate_matches) == 1  # single plate final (only 2 entrants - nothing more to decide)
+    assert all(m.is_ranked for m in main_matches + plate_matches)  # fully ranked, not just win/lose
 
     main_round1 = [m for m in main_matches if m.round == 1]
     plate_round1 = [m for m in plate_matches if m.round == 1]
@@ -177,7 +180,7 @@ def test_seed_bracket_from_groups_splits_into_main_and_plate_brackets(app):
     assert plate_entry_ids == {e.id for e in seeded[4:]}
 
 
-def test_seed_bracket_from_groups_rejects_main_bracket_size_too_small(app):
+def test_seed_bracket_from_groups_rejects_too_few_for_the_main_bracket(app):
     tournament, groups, all_entries = make_group_tournament(app, group_sizes=[3, 3], advance_per_group=3)
     build_group_schedule(tournament)
     db.session.commit()
@@ -185,18 +188,20 @@ def test_seed_bracket_from_groups_rejects_main_bracket_size_too_small(app):
         finish_match_directly(match, 6, 3, match.entry1_id)
 
     with pytest.raises(ValueError):
-        seed_bracket_from_groups(tournament, main_bracket_size=1)
+        seed_bracket_from_groups(tournament, main_per_group=0)
 
 
 def test_seed_bracket_from_groups_rejects_a_lone_leftover_for_the_plate(app):
-    tournament, groups, all_entries = make_group_tournament(app, group_sizes=[3, 3], advance_per_group=3)
+    # group A has 3 entries, group B only 2 - with plate_per_group=1, only
+    # group A has anyone left at that rank, leaving exactly 1 for the plate
+    tournament, groups, all_entries = make_group_tournament(app, group_sizes=[3, 2], advance_per_group=2)
     build_group_schedule(tournament)
     db.session.commit()
     for match in Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP).all():
         finish_match_directly(match, 6, 3, match.entry1_id)
 
     with pytest.raises(ValueError):
-        seed_bracket_from_groups(tournament, main_bracket_size=5)  # would leave exactly 1 for the plate
+        seed_bracket_from_groups(tournament, main_per_group=2, plate_per_group=1)
 
 
 def test_seed_bracket_from_groups_requires_groups(app):

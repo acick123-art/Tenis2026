@@ -1,6 +1,6 @@
 import pytest
 
-from app.bracket import build_bracket
+from app.bracket import build_bracket, build_ranked_bracket
 from app.extensions import db
 from app.models import Match, Player, PlayerTournamentResult, Tournament, TournamentEntry
 from app.scoring_engine import (
@@ -33,6 +33,16 @@ def make_bracket_tournament(app, n=4, best_of_sets=1):
     db.session.commit()
     entries = make_singles_entries(tournament, n)
     build_bracket(tournament, entries)
+    db.session.commit()
+    return tournament, entries
+
+
+def make_ranked_bracket_tournament(app, n=4, best_of_sets=1):
+    tournament = Tournament(name="Ranked Bracket Cup", best_of_sets=best_of_sets)
+    db.session.add(tournament)
+    db.session.commit()
+    entries = make_singles_entries(tournament, n)
+    build_ranked_bracket(tournament, entries)
     db.session.commit()
     return tournament, entries
 
@@ -455,3 +465,56 @@ def test_reset_match_result_only_wipes_started_next_match_not_finished_one(app):
 
     assert final.started is False
     assert len(final.points) == 0
+
+
+def test_ranked_bracket_scores_live_and_cascades_both_win_and_lose_chains_on_reset(app):
+    """A fully ranked bracket (see build_ranked_bracket) routes a match's
+    LOSER on to a placement match too, not just its winner - so correcting
+    an early match has to cascade down both chains, not just one."""
+    tournament, entries = make_ranked_bracket_tournament(app, n=4)
+    round1 = tournament.matches_in_round(1)
+    assert len(round1) == 2
+
+    for match in round1:
+        start_match(match)
+        db.session.commit()
+        for _ in range(6):
+            add_point(match, match.entry1_id)
+        db.session.commit()
+
+    round2 = tournament.matches_in_round(2)
+    assert len(round2) == 2  # final + 3rd-place match, both ready now
+    final = next(m for m in round2 if m.rank_range_low == 1)
+    third_place = next(m for m in round2 if m.rank_range_low == 3)
+    assert final.is_ready and third_place.is_ready
+
+    for match in (final, third_place):
+        start_match(match)
+        db.session.commit()
+        for _ in range(6):
+            add_point(match, match.entry1_id)
+        db.session.commit()
+
+    db.session.refresh(tournament)
+    assert tournament.status == Tournament.STATUS_COMPLETED
+    assert PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).count() == 4
+
+    # correct round1[0]: its winner already played (and won) the final, and
+    # its loser already played (and won) the 3rd-place match - both need
+    # to cascade, not just the winner's chain.
+    reset_match_result(round1[0])
+    db.session.commit()
+
+    assert round1[0].is_finished is False
+    db.session.refresh(final)
+    db.session.refresh(third_place)
+    assert final.is_finished is False
+    assert final.started is False
+    assert len(final.sets) == 0
+    assert third_place.is_finished is False
+    assert third_place.started is False
+    assert len(third_place.sets) == 0
+
+    db.session.refresh(tournament)
+    assert tournament.status == Tournament.STATUS_IN_PROGRESS
+    assert PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).count() == 0

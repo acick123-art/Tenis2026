@@ -338,6 +338,26 @@ class Match(db.Model):
     is_bye = db.Column(db.Boolean, default=False, nullable=False)
     started = db.Column(db.Boolean, default=False, nullable=False)
 
+    # Only used by a "fully ranked" bracket (see build_ranked_bracket): the
+    # range of final tournament placements this match's two sides are
+    # fighting over. A "leaf" match (rank_range_high - rank_range_low == 1)
+    # settles both sides' exact placement outright; any other match just
+    # routes its winner/loser on to further matches within their own,
+    # narrowing placement range. Plain single-elimination matches (no
+    # placement bracket) leave both of these null.
+    rank_range_low = db.Column(db.Integer, nullable=True)
+    rank_range_high = db.Column(db.Integer, nullable=True)
+
+    # Where this match's winner/loser go next in a ranked bracket - unlike
+    # plain single elimination, the LOSER also keeps playing (for a worse
+    # placement) instead of being simply eliminated. *_fills_entry1 records
+    # which side of that next match this result fills in, so undoing a
+    # result can clear the exact right slot again.
+    next_match_win_id = db.Column(db.Integer, db.ForeignKey("matches.id"), nullable=True)
+    next_match_lose_id = db.Column(db.Integer, db.ForeignKey("matches.id"), nullable=True)
+    win_fills_entry1 = db.Column(db.Boolean, nullable=True)
+    lose_fills_entry1 = db.Column(db.Boolean, nullable=True)
+
     tournament = db.relationship("Tournament", back_populates="matches")
     group = db.relationship("Group")
     court = db.relationship("Court")
@@ -364,6 +384,30 @@ class Match(db.Model):
     @property
     def is_finished(self):
         return self.winner_entry_id is not None
+
+    @property
+    def is_ranked(self):
+        """True for a match that's part of a fully ranked (placement) bracket."""
+        return self.rank_range_low is not None
+
+    @property
+    def is_placement_leaf(self):
+        """True if this match directly decides both sides' exact final
+        placement (winner = rank_range_low, loser = rank_range_high),
+        as opposed to just routing the winner/loser on to further matches."""
+        return self.is_ranked and self.rank_range_high - self.rank_range_low == 1
+
+    @property
+    def rank_label(self):
+        """Human-readable Czech label for what a fully ranked bracket match
+        is being played for - None outside that mode (see is_ranked)."""
+        if not self.is_ranked:
+            return None
+        if self.is_placement_leaf:
+            if self.rank_range_low == 1:
+                return "Finále"
+            return f"O {self.rank_range_low}. místo"
+        return f"O umístění {self.rank_range_low}.–{self.rank_range_high}."
 
     @property
     def loser_entry_id(self):

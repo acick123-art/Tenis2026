@@ -5,6 +5,8 @@ Player rows directly, since a competitor is a single player in a singles
 tournament but a two-player team in a doubles tournament.
 """
 
+import itertools
+
 from app.extensions import db
 from app.models import Match, PlayerTournamentResult, Tournament
 
@@ -29,12 +31,15 @@ PLACEMENT_NAMES = {
 }
 DEFAULT_PLACEMENT_NAME = "Early Round"
 
-# The plate/consolation bracket's placements reuse the exact same points as
-# the main bracket's equivalent round (no separate, lower scale) - just
-# labeled to make clear on the rankings page that it was won/lost in the
-# plate bracket, not the tournament's actual final.
-PLATE_CHAMPION_PLACEMENT = "Vítěz malého pavouka"
-PLATE_PLACEMENT_SUFFIX = " (malý pavouk)"
+# When a tournament has a plate bracket, both brackets switch to *fully
+# ranked* mode (see build_ranked_bracket) instead of the round-name buckets
+# above: every entrant gets an exact, distinct overall placement number
+# (1st, 2nd, ... down through however many are in the plate bracket), so a
+# plate entrant's points are always strictly below every main-bracket
+# entrant's - simple round buckets couldn't guarantee that on their own.
+RANK_POINTS_START = 100
+RANK_POINTS_STEP = 10
+RANK_POINTS_FLOOR = 5
 
 
 def next_power_of_two(n):
@@ -111,6 +116,250 @@ def build_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN):
             advance_winner(tournament, match, winner_entry_id)
 
 
+# Marks a bracket slot that will eventually hold a real entry once some
+# not-yet-played match decides it - as opposed to plain `None`, which means
+# the slot is *permanently* empty (padding beyond the real entry count,
+# e.g. one side of a first-round bye) and will never be filled by anyone.
+# The distinction matters once byes reach beyond round 1: a bracket sparse
+# enough (say 5 entries in an 8-slot bracket) can leave a placement match
+# with only one side ever able to be real - genuinely PENDING who that is,
+# but never a second competitor - and that has to auto-resolve the moment
+# the real side becomes known, exactly like an ordinary bye, rather than
+# sit around waiting for a live score that can never come.
+_PENDING = object()
+
+
+def _build_ranked_tier(tournament, entries, bracket_type, round_number, rank_low, slot_counter):
+    """Recursively build one "tier" of a fully ranked bracket: `entries` (a
+    power-of-two-length list of TournamentEntry / None / _PENDING) get
+    paired up into len(entries)/2 matches at `round_number`, each fighting
+    over the placement range [rank_low, rank_low + len(entries) - 1].
+
+    A pairing with one side permanently empty is a bye: it resolves
+    immediately if the other side is already known, or is created anyway
+    (marked is_bye) and left to auto-resolve later, once whatever match
+    decides its one real side finishes (see advance_ranked_result). A
+    pairing with two potentially-real sides is left for live scoring, and
+    gets wired (via next_match_win_id/next_match_lose_id) to whichever
+    match the winner/loser continues to next - the loser goes on to fight
+    for a placement within the *worse* half of this tier's range instead
+    of being simply eliminated.
+
+    Once len(entries) == 2 this tier's single match (if any) directly
+    decides both exact placements on its own - see Match.is_placement_leaf.
+    Returns this tier's own matches (None for a pairing with no real
+    entrants at all), so the caller can wire its own matches into them.
+    """
+    size = len(entries)
+    matches = []
+    winners = []
+    losers = []
+
+    for i in range(size // 2):
+        a, b = entries[2 * i], entries[2 * i + 1]
+        if a is None and b is None:
+            matches.append(None)
+            winners.append(None)
+            losers.append(None)
+            continue
+
+        is_bye = (a is None) != (b is None)
+        known_winner = None
+        if is_bye:
+            other = a if a is not None else b
+            if other is not _PENDING:
+                known_winner = other
+
+        match = Match(
+            tournament=tournament,
+            phase=Match.PHASE_BRACKET,
+            bracket_type=bracket_type,
+            round=round_number,
+            slot=next(slot_counter),
+            entry1_id=a.id if (a is not None and a is not _PENDING) else None,
+            entry2_id=b.id if (b is not None and b is not _PENDING) else None,
+            is_bye=is_bye,
+            rank_range_low=rank_low,
+            rank_range_high=rank_low + size - 1,
+        )
+        db.session.add(match)
+        matches.append(match)
+
+        if known_winner is not None:
+            match.winner_entry_id = known_winner.id
+            winners.append(known_winner)
+            losers.append(None)
+        elif is_bye:
+            # one side permanently empty, the other still pending - can't
+            # resolve yet, but will the instant that pending side is known.
+            winners.append(_PENDING)
+            losers.append(None)
+        else:
+            winners.append(_PENDING)
+            losers.append(_PENDING)
+
+    db.session.flush()
+
+    if size == 2:
+        return matches
+
+    next_round = round_number + 1
+    winner_matches = _build_ranked_tier(tournament, winners, bracket_type, next_round, rank_low, slot_counter)
+    loser_matches = _build_ranked_tier(
+        tournament, losers, bracket_type, next_round, rank_low + size // 2, slot_counter
+    )
+
+    for i, match in enumerate(matches):
+        if match is None:
+            continue
+        fills_entry1 = i % 2 == 0
+        w_target = winner_matches[i // 2]
+        if w_target is not None:
+            match.next_match_win_id = w_target.id
+            match.win_fills_entry1 = fills_entry1
+        l_target = loser_matches[i // 2]
+        if l_target is not None:
+            match.next_match_lose_id = l_target.id
+            match.lose_fills_entry1 = fills_entry1
+
+    return matches
+
+
+def build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN, rank_offset=1):
+    """Build a fully ranked bracket for `entries` (seeded, best first): every
+    entrant ends up with an exact, distinct final placement from
+    `rank_offset` to `rank_offset + len(entries) - 1`, not just a
+    winner - see _build_ranked_tier for how. Used for the "velký a malý
+    pavouk" mode instead of plain build_bracket.
+    """
+    n = len(entries)
+    if n < 2:
+        raise ValueError("A bracket needs at least 2 entries")
+
+    size = next_power_of_two(n)
+    total_rounds = size.bit_length() - 1
+    if bracket_type == Match.BRACKET_PLATE:
+        tournament.plate_total_rounds = total_rounds
+    else:
+        tournament.total_rounds = total_rounds
+    tournament.status = Tournament.STATUS_IN_PROGRESS
+
+    seeding = generate_seeding(size)
+    seed_to_entry = {i + 1: entries[i] for i in range(n)}
+    padded_entries = [seed_to_entry.get(seed) for seed in seeding]
+
+    slot_counter = itertools.count()
+    with db.session.no_autoflush:
+        _build_ranked_tier(tournament, padded_entries, bracket_type, 1, rank_offset, slot_counter)
+
+
+def _fill_ranked_slot(tournament, target, entry_id, fills_entry1):
+    """Fill one side of a downstream ranked-bracket match, then - if that
+    was a structural bye (its other side permanently empty) whose one real
+    side just became known - immediately auto-resolve it too, cascading
+    further if that in turn completes another such bye."""
+    if fills_entry1:
+        target.entry1_id = entry_id
+    else:
+        target.entry2_id = entry_id
+
+    if target.is_bye and target.winner_entry_id is None:
+        known_entry_id = target.entry1_id if target.entry1_id is not None else target.entry2_id
+        if known_entry_id is not None:
+            advance_ranked_result(tournament, target, known_entry_id)
+
+
+def advance_ranked_result(tournament, match, winner_entry_id):
+    """Record the winner of a fully-ranked-bracket match and route both the
+    winner and the loser on to whatever match they play next (unless this
+    was already a placement leaf, in which case both are already exactly
+    placed - see Match.is_placement_leaf)."""
+    loser_entry_id = match.entry2_id if winner_entry_id == match.entry1_id else match.entry1_id
+    match.winner_entry_id = winner_entry_id
+
+    if match.next_match_win_id is not None:
+        target = db.session.get(Match, match.next_match_win_id)
+        _fill_ranked_slot(tournament, target, winner_entry_id, match.win_fills_entry1)
+
+    if match.next_match_lose_id is not None:
+        target = db.session.get(Match, match.next_match_lose_id)
+        _fill_ranked_slot(tournament, target, loser_entry_id, match.lose_fills_entry1)
+
+
+def retract_ranked_result(tournament, match):
+    """Undo a previously recorded result in a fully ranked bracket,
+    reverting propagation into both the winner's and the loser's next
+    match. Raises ValueError if either of those already progressed."""
+    if match.winner_entry_id is None:
+        return
+
+    win_target = db.session.get(Match, match.next_match_win_id) if match.next_match_win_id else None
+    lose_target = db.session.get(Match, match.next_match_lose_id) if match.next_match_lose_id else None
+    for target in (win_target, lose_target):
+        if target is not None and (target.started or target.winner_entry_id is not None):
+            raise ValueError("Výsledek už postoupil do zápasu, který začal nebo skončil.")
+
+    if match.is_placement_leaf and tournament.status == Tournament.STATUS_COMPLETED:
+        PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).delete()
+        tournament.status = Tournament.STATUS_IN_PROGRESS
+
+    if win_target is not None:
+        if match.win_fills_entry1:
+            win_target.entry1_id = None
+        else:
+            win_target.entry2_id = None
+    if lose_target is not None:
+        if match.lose_fills_entry1:
+            lose_target.entry1_id = None
+        else:
+            lose_target.entry2_id = None
+
+    match.winner_entry_id = None
+
+
+def _bracket_is_ranked(tournament, bracket_type):
+    """Whether this bracket_type's matches were built by build_ranked_bracket
+    (every match carries a rank_range) rather than plain build_bracket -
+    every match within one bracket_type is consistently one or the other,
+    so checking any single one of them is representative."""
+    for match in tournament.matches:
+        if match.phase == Match.PHASE_BRACKET and match.bracket_type == bracket_type:
+            return match.is_ranked
+    return False
+
+
+def _is_ranked_bracket_complete(tournament, bracket_type):
+    for match in tournament.matches:
+        if match.phase != Match.PHASE_BRACKET or match.bracket_type != bracket_type:
+            continue
+        if match.is_placement_leaf and match.winner_entry_id is None:
+            return False
+    return True
+
+
+def _ranked_placements(tournament, bracket_type):
+    """entry_id -> exact final placement number, read off every finished
+    placement-leaf match of this bracket."""
+    placements = {}
+    for match in tournament.matches:
+        if match.phase != Match.PHASE_BRACKET or match.bracket_type != bracket_type:
+            continue
+        if not match.is_placement_leaf or match.winner_entry_id is None:
+            continue
+        placements[match.winner_entry_id] = match.rank_range_low
+        if match.loser_entry_id is not None:
+            placements[match.loser_entry_id] = match.rank_range_high
+    return placements
+
+
+def points_for_rank(rank):
+    return max(RANK_POINTS_START - (rank - 1) * RANK_POINTS_STEP, RANK_POINTS_FLOOR)
+
+
+def ordinal_placement_name(rank):
+    return f"{rank}. místo"
+
+
 def _get_match(tournament, round_number, slot, bracket_type):
     for match in tournament.matches:
         if match.round == round_number and match.slot == slot and match.bracket_type == bracket_type:
@@ -170,19 +419,21 @@ def retract_winner(tournament, match):
 
 
 def is_tournament_complete(tournament):
-    """True once the main bracket's final has a winner, and - if a plate
-    bracket also exists - its final does too. Both have to be done since
-    finishing the tournament computes rankings/points from both at once."""
-    main_final = _get_match(tournament, tournament.total_rounds, 0, Match.BRACKET_MAIN)
-    if main_final is None or main_final.winner_entry_id is None:
-        return False
-
-    if tournament.has_plate_bracket:
-        plate_final = _get_match(tournament, tournament.plate_total_rounds, 0, Match.BRACKET_PLATE)
-        if plate_final is None or plate_final.winner_entry_id is None:
+    """True once every match that decides a final placement has a winner:
+    for a plain single bracket, just its final; for a fully ranked one
+    (see build_ranked_bracket) - always the case for a "velký a malý
+    pavouk" tournament - every placement-leaf match, and of both brackets
+    too if there's a plate one, since finishing the tournament computes
+    rankings/points from both at once."""
+    if _bracket_is_ranked(tournament, Match.BRACKET_MAIN):
+        if not _is_ranked_bracket_complete(tournament, Match.BRACKET_MAIN):
             return False
+        if tournament.has_plate_bracket and not _is_ranked_bracket_complete(tournament, Match.BRACKET_PLATE):
+            return False
+        return True
 
-    return True
+    main_final = _get_match(tournament, tournament.total_rounds, 0, Match.BRACKET_MAIN)
+    return main_final is not None and main_final.winner_entry_id is not None
 
 
 def _determine_placements(tournament, bracket_type, total_rounds):
@@ -231,39 +482,48 @@ def _result_rows_for_entry(tournament, entry, placement, points):
     return rows
 
 
-def _placement_results_for_bracket(tournament, entries_by_id, bracket_type, total_rounds, champion_placement):
-    champion_entry_id, exit_round = _determine_placements(tournament, bracket_type, total_rounds)
+def _placement_results_for_bracket(tournament, entries_by_id, total_rounds):
+    champion_entry_id, exit_round = _determine_placements(tournament, Match.BRACKET_MAIN, total_rounds)
 
     results = []
     if champion_entry_id is not None:
         champion_entry = entries_by_id[champion_entry_id]
-        results.extend(_result_rows_for_entry(tournament, champion_entry, champion_placement, CHAMPION_POINTS))
+        results.extend(_result_rows_for_entry(tournament, champion_entry, CHAMPION_PLACEMENT, CHAMPION_POINTS))
 
-    suffix = "" if bracket_type == Match.BRACKET_MAIN else PLATE_PLACEMENT_SUFFIX
     for entry_id, lost_round in exit_round.items():
         entry = entries_by_id[entry_id]
         rounds_before_final = total_rounds - lost_round
-        placement = placement_name(rounds_before_final) + suffix
+        placement = placement_name(rounds_before_final)
         points = points_for_rounds_before_final(rounds_before_final)
         results.extend(_result_rows_for_entry(tournament, entry, placement, points))
 
     return results
 
 
+def _ranked_result_rows(tournament, entries_by_id, placements):
+    results = []
+    for entry_id, rank in placements.items():
+        entry = entries_by_id[entry_id]
+        results.extend(
+            _result_rows_for_entry(tournament, entry, ordinal_placement_name(rank), points_for_rank(rank))
+        )
+    return results
+
+
 def finalize_tournament(tournament):
-    """Compute placements/points for every entrant once the main bracket's
-    final (and the plate bracket's, if there is one) has a winner."""
+    """Compute placements/points for every entrant once every match that
+    decides one has a winner (see is_tournament_complete)."""
     entries_by_id = {entry.id: entry for entry in tournament.entries}
 
     PlayerTournamentResult.query.filter_by(tournament_id=tournament.id).delete()
 
-    results = _placement_results_for_bracket(
-        tournament, entries_by_id, Match.BRACKET_MAIN, tournament.total_rounds, CHAMPION_PLACEMENT
-    )
-    if tournament.has_plate_bracket:
-        results += _placement_results_for_bracket(
-            tournament, entries_by_id, Match.BRACKET_PLATE, tournament.plate_total_rounds, PLATE_CHAMPION_PLACEMENT
-        )
+    if _bracket_is_ranked(tournament, Match.BRACKET_MAIN):
+        placements = _ranked_placements(tournament, Match.BRACKET_MAIN)
+        if tournament.has_plate_bracket:
+            placements.update(_ranked_placements(tournament, Match.BRACKET_PLATE))
+        results = _ranked_result_rows(tournament, entries_by_id, placements)
+    else:
+        results = _placement_results_for_bracket(tournament, entries_by_id, tournament.total_rounds)
 
     db.session.add_all(results)
     tournament.status = Tournament.STATUS_COMPLETED
