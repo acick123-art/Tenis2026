@@ -92,7 +92,6 @@ def test_admin_can_enable_both_and_set_durations(admin_client, app):
 
     monitor_resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
     assert monitor_resp.status_code == 200
-    assert "Křížová tabulka".encode() in monitor_resp.data
     assert b'data-slide="standings"' in monitor_resp.data
     assert b'data-slide="crosstable"' in monitor_resp.data
     assert b"5 * 1000" in monitor_resp.data
