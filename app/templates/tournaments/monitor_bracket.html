@@ -55,7 +55,6 @@
 {% block content %}
   <div class="monitor-view">
     <h1>{{ tournament.name }}</h1>
-    <p><span class="status-badge status-{{ tournament.status }}">{{ tournament.status }}</span></p>
 
     {% set show_group_slides = tournament.has_group_stage and (tournament.monitor_show_standings or tournament.monitor_show_crosstable) %}
     {% set show_results_slide = monitor_results and tournament.monitor_show_results %}

@@ -23,6 +23,7 @@
 [hidden] { display: none !important; }
 
 body {
+  height: 100%;
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--bg);
@@ -389,8 +390,18 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 .continue-wrap .finish-hint { margin: 0 0 0.75rem; text-align: left; }
 .continue-wrap .btn { width: 100%; padding: 1rem 1.5rem; font-size: 1.15rem; }
 
-.monitor-view h1 { font-size: 2.2rem; }
-.monitor-view h2 { font-size: 1.5rem; }
+.monitor-view{
+  height: 100%;
+}
+
+.monitor-view h1 {
+  font-size: 3rem;
+  text-align: center;
+}
+.monitor-view h2 {
+  font-size: 2.2rem;
+  text-align: center;
+}
 .monitor-view table { font-size: 1.1rem; }
 
 /* Final results slide - one centered entry per placement (team name over
@@ -425,33 +436,33 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   font-variant-numeric: tabular-nums;
 }
 .final-results-badge-champion {
-  width: 2.9rem;
-  height: 2.9rem;
-  font-size: 1.25rem;
+  width: 10%;
+  height: 4.2rem;
+  font-size: 2.25rem;
   background: var(--accent);
   color: var(--accent-contrast);
 }
 .final-results-badge-runner-up {
-  width: 2.5rem;
-  height: 2.5rem;
-  font-size: 1.05rem;
+  width: 10%;
+  height: 4.2rem;
+  font-size: 1.55rem;
   background: #d9f0df;
   border: 2px solid var(--accent);
   color: var(--accent);
 }
 .final-results-badge-rest {
-  width: 2.1rem;
-  height: 2.1rem;
-  font-size: 0.9rem;
+  width: 10%;
+  height: 4.2rem;
+  font-size: 1.2rem;
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--muted);
 }
 
-.final-results-info { min-width: 0; text-align: center; }
-.final-results-row-champion .final-results-name { font-size: 1.4rem; }
-.final-results-row-runner-up .final-results-name { font-size: 1.2rem; }
-.final-results-row-rest .final-results-name { font-size: 1.05rem; font-weight: 700; }
+.final-results-info { min-width: 90%; text-align: center; }
+.final-results-row-champion .final-results-name { font-size: 2.4rem; }
+.final-results-row-runner-up .final-results-name { font-size: 1.6rem; }
+.final-results-row-rest .final-results-name { font-size: 1.35rem; font-weight: 700; }
 .final-results-name {
   font-weight: 800;
   white-space: nowrap;
@@ -460,7 +471,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 }
 .final-results-sub {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 1rem;
   margin-top: 0.15rem;
   white-space: nowrap;
   overflow: hidden;
@@ -579,10 +590,12 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
  * per resolution.
  */
 html.monitor-page {
+  height: 100%;
   font-size: 2vw;
 }
 
 .monitor-container {
+  height: 100%;
   max-width: none;
   margin: 0;
   padding: 2rem 3rem;
