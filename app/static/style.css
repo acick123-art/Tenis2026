@@ -100,7 +100,7 @@ h1 { margin-top: 0; }
 
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); }
-th { color: var(--muted); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; }
+th { color: var(--muted); font-weight: 600; font-size: 0.95rem; text-transform: uppercase; }
 
 .btn {
   display: inline-block;
@@ -227,7 +227,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
    connector - see monitor_bracket.html's bracket_tree_node macro. */
 .bracket-tree-wrap {
   overflow-x: auto;
-  margin-bottom: 2rem;
+  margin-bottom: 0;
   padding: 0.25rem;
 }
 
@@ -280,8 +280,8 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   position: absolute;
   top: 25%;
   bottom: 25%;
-  right: -28px;
-  width: 28px;
+  right: -40px;
+  width: 55px;
   border-top: 2px solid var(--border);
   border-right: 2px solid var(--border);
   border-bottom: 2px solid var(--border);
@@ -293,14 +293,14 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 }
 
 .bracket-match-box {
-  width: 200px;
+  width: 24vw;
   flex-shrink: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--card);
   padding: 0.4rem 0.6rem;
-  font-size: 0.9rem;
-  margin: 0.35rem 0;
+  font-size: 1.2rem;
+  margin: 0.35rem 0.6rem;
 }
 .bracket-match-box .rank-label {
   font-size: 0.7rem;
@@ -310,7 +310,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   font-weight: 600;
   margin-bottom: 0.2rem;
 }
-.bracket-match-box .row { display: flex; justify-content: space-between; padding: 0.15rem 0; font-weight: 600; }
+.bracket-match-box .row { display: flex; justify-content: space-between; padding: 0.25rem 0; font-weight: 600; }
 .bracket-match-box .row.winner { font-weight: 700; color: var(--accent); }
 .bracket-match-box .row.bye { color: var(--muted); font-weight: 400; font-style: italic; }
 .bracket-match-box .score { color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem; }
@@ -399,6 +399,8 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   text-align: center;
 }
 .monitor-view h2 {
+  margin-top: 0;
+  margin-bottom: 0;
   font-size: 2.2rem;
   text-align: center;
 }
@@ -478,10 +480,13 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   text-overflow: ellipsis;
 }
 
-.crosstable-wrap { overflow-x: auto; }
+.crosstable-wrap {
+  overflow-x: auto;
+  margin-bottom: 10rem;
+}
 
 .monitor-view .crosstable {
-  font-size: 0.7em;
+  font-size: 1em;
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
@@ -504,7 +509,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   padding-left: 0.2rem;
   padding-right: 0.2rem;
 }
-.crosstable thead th.crosstable-extra-col { font-size: 0.85em; }
+.crosstable thead th.crosstable-extra-col { font-size: 0.65em; }
 
 /*
  * `aspect-ratio` doesn't take effect on <td> - its size comes from the
@@ -533,7 +538,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 
 .crosstable thead th {
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   vertical-align: bottom;
 }
@@ -543,7 +548,12 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   left: 0;
   background: var(--card);
   text-align: left;
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.crosstable-col-head-name{
+  text-align: center !important;
+  vertical-align: middle !important;
 }
 
 /* Sticky cells need their own background painted - a plain `tr.flash-success`
@@ -613,6 +623,10 @@ body.monitor-page .bracket-round {
 
 body.monitor-page .bracket-round h3 {
   text-align: left;
+}
+
+.table-standing-team{
+  width: 45vw;
 }
 
 /*

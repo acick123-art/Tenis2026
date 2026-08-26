@@ -14,7 +14,7 @@
       {% set standings = standings_by_group.get(group.id, []) %}
       <table>
         <thead>
-          <tr><th>#</th><th>{{ "Tým" if tournament.is_doubles else "Hráč" }}</th><th>V</th><th>P</th><th>Body</th></tr>
+          <tr><th>#</th><th class="table-standing-team">{{ "Tým" if tournament.is_doubles else "Hráč" }}</th><th>V</th><th>P</th><th>Body</th></tr>
         </thead>
         <tbody>
           {% for row in standings %}
@@ -34,7 +34,6 @@
 
 {% if tournament.monitor_show_crosstable %}
   <div class="monitor-slide card" data-slide="crosstable" {% if active_slide != "crosstable" %}hidden{% endif %}>
-    <h2>Křížová tabulka</h2>
     {% for group in groups %}
       {% set crosstable = crosstables_by_group.get(group.id) %}
       {% if crosstable and crosstable.entries %}
@@ -42,7 +41,7 @@
           <table class="crosstable">
             <thead>
               <tr>
-                <th>{{ group.name }}</th>
+                <th class="crosstable-col-head-name">{{ group.name }}</th>
                 {% for entry in crosstable.entries %}
                   <th class="crosstable-col-head"><span>{{ entry.short_label }}</span></th>
                 {% endfor %}
