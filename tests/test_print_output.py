@@ -119,6 +119,8 @@ def test_print_schedule_and_standings_appear_once_group_schedule_exists(admin_cl
 
     schedule_resp = admin_client.get(f"/tournaments/{tournament.id}/print/schedule")
     assert schedule_resp.status_code == 200
+    assert "Rozpis postupně".encode() in schedule_resp.data
+    assert "Rozpis podle kurtů".encode() in schedule_resp.data
     assert "Kurt A".encode() in schedule_resp.data
     assert "P1".encode() in schedule_resp.data and "P2".encode() in schedule_resp.data
 
