@@ -1,13 +1,25 @@
 <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 <script>
   const monitorTournamentId = {{ tournament.id }};
+  const renderedMonitorVersion = {{ monitor_version }};
   const socket = io();
-  socket.on('connect', () => socket.emit('join_tournament', { tournament_id: monitorTournamentId }));
+  socket.on('connect', () => {
+    socket.emit('join_tournament', { tournament_id: monitorTournamentId });
+    // This is an unattended display - nobody's there to hit refresh, so a
+    // missed tournament_update can't just wait to be corrected by the next
+    // one (there might not be one for a while). A fast-scoring referee can
+    // easily fire several points within the single reload one point
+    // already triggered (page unload -> fresh page -> socket reconnect,
+    // the same gap a dropped Wi-Fi connection or a backgrounded tab
+    // creates too) - whatever's broadcast into that gap has nowhere to
+    // land and is gone for good. So on every connect (first load, reload,
+    // or reconnect alike) actively check whether this page is already
+    // behind, instead of only ever reacting to events that happen to
+    // arrive after the fact.
+    fetch(`/tournaments/${monitorTournamentId}/monitor/version`)
+      .then((r) => r.json())
+      .then((data) => { if (data.version !== renderedMonitorVersion) location.reload(); })
+      .catch(() => {});
+  });
   socket.on('tournament_update', () => location.reload());
-  // This is an unattended display - nobody's there to hit refresh. A dropped
-  // connection (Wi-Fi hiccup, backgrounded tab) could silently miss a
-  // tournament_update while offline (the tournament gets deleted, or starts,
-  // while disconnected), so reload on reconnect too rather than trusting
-  // that every change in between was actually delivered.
-  socket.io.on('reconnect', () => location.reload());
 </script>

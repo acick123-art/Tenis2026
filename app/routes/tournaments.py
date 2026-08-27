@@ -1,12 +1,12 @@
 from datetime import date
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import login_required
 
 from app.access_control import roles_required
 from app.bracket import bracket_render_groups, build_bracket
 from app.extensions import db
-from app.live_updates import notify_referee_dashboards, notify_tournament
+from app.live_updates import get_tournament_version, notify_referee_dashboards, notify_tournament
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, TournamentReferee, User
 from app.round_robin import build_group_schedule, sequential_match_order
 from app.scoring_engine import ScoringError, reset_match_result
@@ -202,18 +202,31 @@ def monitor(tournament_id):
         # whatever it last happened to render.
         return render_template("tournaments/monitor_deleted.html"), 404
 
+    monitor_version = get_tournament_version(tournament.id)
+
     if tournament.status == Tournament.STATUS_GROUP_STAGE:
         return render_template(
-            "tournaments/monitor_groups.html", tournament=tournament, **_group_stage_context(tournament)
+            "tournaments/monitor_groups.html", tournament=tournament, monitor_version=monitor_version,
+            **_group_stage_context(tournament)
         )
 
     if tournament.status in (Tournament.STATUS_IN_PROGRESS, Tournament.STATUS_COMPLETED):
         context = _bracket_context(tournament)
         if tournament.has_group_stage:
             context.update(_group_stage_context(tournament))
-        return render_template("tournaments/monitor_bracket.html", tournament=tournament, **context)
+        return render_template(
+            "tournaments/monitor_bracket.html", tournament=tournament, monitor_version=monitor_version, **context
+        )
 
-    return render_template("tournaments/monitor_pending.html", tournament=tournament)
+    return render_template("tournaments/monitor_pending.html", tournament=tournament, monitor_version=monitor_version)
+
+
+@tournaments_bp.route("/<int:tournament_id>/monitor/version")
+def monitor_version_check(tournament_id):
+    """Polled by the monitor page's socket script right after it connects -
+    see _monitor_socket.html for why a tournament_update event alone isn't
+    enough to guarantee the page catches up."""
+    return jsonify({"version": get_tournament_version(tournament_id)})
 
 
 MONITOR_SECONDS_MIN = 2

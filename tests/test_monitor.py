@@ -1,4 +1,5 @@
 from app.extensions import db
+from app.live_updates import get_tournament_version, notify_tournament
 from app.models import Group, Match, MatchSet, Player, Tournament
 from conftest import assign_referee
 
@@ -34,6 +35,38 @@ def test_monitor_shows_deleted_screen_for_removed_tournament(admin_client, app):
     resp = admin_client.get(f"/tournaments/{tournament_id}/monitor")
     assert resp.status_code == 404
     assert "byl smazán".encode() in resp.data
+
+
+def test_monitor_version_endpoint_reflects_notify_tournament_calls(client, app):
+    tournament = Tournament(name="Version Cup")
+    db.session.add(tournament)
+    db.session.commit()
+
+    before = client.get(f"/tournaments/{tournament.id}/monitor/version").get_json()["version"]
+    notify_tournament(tournament.id)
+    after = client.get(f"/tournaments/{tournament.id}/monitor/version").get_json()["version"]
+    assert after == before + 1
+    assert get_tournament_version(tournament.id) == after
+
+
+def test_monitor_page_embeds_its_own_render_time_version(admin_client, app):
+    tournament = Tournament(name="Embed Cup")
+    db.session.add(tournament)
+    db.session.commit()
+
+    # A fast-scoring referee can fire several points within the single
+    # reload one point already triggers - whatever's broadcast into that
+    # gap is lost for good (Socket.IO doesn't replay missed events), so the
+    # monitor actively checks this embedded version against the live one
+    # right after every socket connect, instead of only reacting to events
+    # that happen to arrive after the fact. See _monitor_socket.html.
+    notify_tournament(tournament.id)
+    notify_tournament(tournament.id)
+    current_version = get_tournament_version(tournament.id)
+
+    resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert f"const renderedMonitorVersion = {current_version};".encode() in resp.data
 
 
 def test_monitor_shows_group_standings(admin_client, app):
