@@ -509,7 +509,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 
 .crosstable-wrap {
   overflow-x: auto;
-  /*margin-bottom: 10rem;*/
+  margin-bottom: 1rem;
 }
 
 .monitor-view .crosstable {
