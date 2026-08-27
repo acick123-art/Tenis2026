@@ -1,7 +1,13 @@
-<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 <script>
   const monitorTournamentId = {{ tournament.id }};
   const socket = io();
   socket.on('connect', () => socket.emit('join_tournament', { tournament_id: monitorTournamentId }));
   socket.on('tournament_update', () => location.reload());
+  // This is an unattended display - nobody's there to hit refresh. A dropped
+  // connection (Wi-Fi hiccup, backgrounded tab) could silently miss a
+  // tournament_update while offline (the tournament gets deleted, or starts,
+  // while disconnected), so reload on reconnect too rather than trusting
+  // that every change in between was actually delivered.
+  socket.io.on('reconnect', () => location.reload());
 </script>

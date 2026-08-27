@@ -33,7 +33,7 @@
     <span id="finished-banner" class="status-badge status-completed" hidden>Zápas dokončen</span>
   </div>
 
-  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
   <script>
     const matchId = {{ match.id }};
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
