@@ -1,13 +1,20 @@
+{# Keeps a tournament-scoped page (the public monitor, or this tournament's
+   own admin page) in sync without a manual refresh - reloads whenever
+   anything notify_tournament() covers changes (points scored, a match
+   starting/finishing, a schedule/bracket being generated, a result being
+   corrected). Expects `tournament` and `tournament_version` (see
+   get_tournament_version) in context. #}
 <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 <script>
-  const monitorTournamentId = {{ tournament.id }};
-  const renderedMonitorVersion = {{ monitor_version }};
+  const liveReloadTournamentId = {{ tournament.id }};
+  const liveReloadRenderedVersion = {{ tournament_version }};
   const socket = io();
   socket.on('connect', () => {
-    socket.emit('join_tournament', { tournament_id: monitorTournamentId });
-    // This is an unattended display - nobody's there to hit refresh, so a
-    // missed tournament_update can't just wait to be corrected by the next
-    // one (there might not be one for a while). A fast-scoring referee can
+    socket.emit('join_tournament', { tournament_id: liveReloadTournamentId });
+    // Nobody may be looking right when something changes (an unattended
+    // monitor display, or an admin who stepped away) - so a missed
+    // tournament_update can't just wait to be corrected by the next one,
+    // there might not be one for a while. A fast-scoring referee can
     // easily fire several points within the single reload one point
     // already triggered (page unload -> fresh page -> socket reconnect,
     // the same gap a dropped Wi-Fi connection or a backgrounded tab
@@ -16,9 +23,9 @@
     // or reconnect alike) actively check whether this page is already
     // behind, instead of only ever reacting to events that happen to
     // arrive after the fact.
-    fetch(`/tournaments/${monitorTournamentId}/monitor/version`)
+    fetch(`/tournaments/${liveReloadTournamentId}/monitor/version`)
       .then((r) => r.json())
-      .then((data) => { if (data.version !== renderedMonitorVersion) location.reload(); })
+      .then((data) => { if (data.version !== liveReloadRenderedVersion) location.reload(); })
       .catch(() => {});
   });
   socket.on('tournament_update', () => location.reload());

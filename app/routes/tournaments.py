@@ -165,6 +165,7 @@ def _available_referees(tournament):
 def show_tournament(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     available_referees = _available_referees(tournament)
+    tournament_version = get_tournament_version(tournament.id)
 
     if tournament.status == Tournament.STATUS_DRAFT:
         entered_player_ids = set()
@@ -176,19 +177,19 @@ def show_tournament(tournament_id):
         )
         return render_template(
             "tournaments/draft.html", tournament=tournament, available_players=available_players,
-            available_referees=available_referees,
+            available_referees=available_referees, tournament_version=tournament_version,
         )
 
     if tournament.status == Tournament.STATUS_GROUP_STAGE:
         return render_template(
             "tournaments/groups.html", tournament=tournament, available_referees=available_referees,
-            **_group_stage_context(tournament),
+            tournament_version=tournament_version, **_group_stage_context(tournament),
         )
 
     group_stage_summary = _group_stage_context(tournament) if tournament.has_group_stage else {}
     return render_template(
         "tournaments/bracket.html", tournament=tournament, available_referees=available_referees,
-        **_bracket_context(tournament), **group_stage_summary,
+        tournament_version=tournament_version, **_bracket_context(tournament), **group_stage_summary,
     )
 
 
@@ -197,16 +198,16 @@ def monitor(tournament_id):
     tournament = Tournament.query.get(tournament_id)
     if tournament is None:
         # A deleted tournament's public monitor is told to reload (see
-        # delete_tournament / _monitor_socket.html) - show a clear screen
-        # instead of a bare 404 so an unattended display doesn't just sit on
-        # whatever it last happened to render.
+        # delete_tournament / _live_reload_socket.html) - show a clear
+        # screen instead of a bare 404 so an unattended display doesn't
+        # just sit on whatever it last happened to render.
         return render_template("tournaments/monitor_deleted.html"), 404
 
-    monitor_version = get_tournament_version(tournament.id)
+    tournament_version = get_tournament_version(tournament.id)
 
     if tournament.status == Tournament.STATUS_GROUP_STAGE:
         return render_template(
-            "tournaments/monitor_groups.html", tournament=tournament, monitor_version=monitor_version,
+            "tournaments/monitor_groups.html", tournament=tournament, tournament_version=tournament_version,
             **_group_stage_context(tournament)
         )
 
@@ -215,17 +216,21 @@ def monitor(tournament_id):
         if tournament.has_group_stage:
             context.update(_group_stage_context(tournament))
         return render_template(
-            "tournaments/monitor_bracket.html", tournament=tournament, monitor_version=monitor_version, **context
+            "tournaments/monitor_bracket.html", tournament=tournament, tournament_version=tournament_version,
+            **context
         )
 
-    return render_template("tournaments/monitor_pending.html", tournament=tournament, monitor_version=monitor_version)
+    return render_template(
+        "tournaments/monitor_pending.html", tournament=tournament, tournament_version=tournament_version
+    )
 
 
 @tournaments_bp.route("/<int:tournament_id>/monitor/version")
 def monitor_version_check(tournament_id):
-    """Polled by the monitor page's socket script right after it connects -
-    see _monitor_socket.html for why a tournament_update event alone isn't
-    enough to guarantee the page catches up."""
+    """Polled by _live_reload_socket.html right after it connects - see
+    that template for why a tournament_update event alone isn't enough to
+    guarantee the page catches up. Used by both the public monitor and the
+    admin tournament page."""
     return jsonify({"version": get_tournament_version(tournament_id)})
 
 

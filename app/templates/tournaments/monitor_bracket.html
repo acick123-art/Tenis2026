@@ -117,7 +117,7 @@
       </div>
     {% endif %}
   </div>
-  {% include "tournaments/_monitor_socket.html" %}
+  {% include "tournaments/_live_reload_socket.html" %}
   {% set slide_count = (1 if (tournament.has_group_stage and tournament.monitor_show_standings) else 0) + (1 if (tournament.has_group_stage and tournament.monitor_show_crosstable) else 0) + (1 if tournament.monitor_show_bracket else 0) + (1 if show_results_slide else 0) %}
   {% if slide_count > 1 %}
     <script>

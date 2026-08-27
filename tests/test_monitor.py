@@ -59,14 +59,14 @@ def test_monitor_page_embeds_its_own_render_time_version(admin_client, app):
     # gap is lost for good (Socket.IO doesn't replay missed events), so the
     # monitor actively checks this embedded version against the live one
     # right after every socket connect, instead of only reacting to events
-    # that happen to arrive after the fact. See _monitor_socket.html.
+    # that happen to arrive after the fact. See _live_reload_socket.html.
     notify_tournament(tournament.id)
     notify_tournament(tournament.id)
     current_version = get_tournament_version(tournament.id)
 
     resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
     assert resp.status_code == 200
-    assert f"const renderedMonitorVersion = {current_version};".encode() in resp.data
+    assert f"const liveReloadRenderedVersion = {current_version};".encode() in resp.data
 
 
 def test_monitor_shows_group_standings(admin_client, app):
