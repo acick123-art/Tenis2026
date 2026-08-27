@@ -1,9 +1,10 @@
 {% extends "monitor_base.html" %}
 {% block title %}{{ tournament.name }} — Monitor{% endblock %}
 {% block content %}
-  <div class="monitor-view">
-    <h1>{{ tournament.name }}</h1>
-    <p>Turnaj se připravuje.</p>
+  <div class="monitor-pending-photo" style="background-image: url('{{ url_for('static', filename='img/monitor_pending.jpg') }}');">
+    <div class="monitor-pending-caption">
+      <h1>{{ tournament.name }}</h1>
+    </div>
   </div>
   {% include "tournaments/_monitor_socket.html" %}
 {% endblock %}

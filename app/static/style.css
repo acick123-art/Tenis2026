@@ -406,6 +406,33 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 }
 .monitor-view table { font-size: 1.1rem; }
 
+/* "Turnaj se připravuje" screen - a full-bleed photo instead of plain text,
+   since this is what an unattended display sits on for as long as it takes
+   staff to set the tournament up. Fixed positioning escapes
+   .monitor-container's padding regardless of where this sits in the DOM,
+   filling the viewport edge to edge; the tournament name is kept as a
+   small overlay caption rather than dropped outright, since several
+   screens could each be pointed at a different draft tournament. */
+.monitor-pending-photo {
+  position: fixed;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.monitor-pending-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1.5rem 1rem 2rem;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0));
+}
+.monitor-pending-caption h1 {
+  margin: 0;
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
 /* Final results slide - one centered entry per placement (team name over
    player names, when there's a team name to show), stacked in a single
    column rather than a compact table. A tournament can have well more

@@ -10,7 +10,8 @@ def test_monitor_pending_for_draft_tournament(client, app):
 
     resp = client.get(f"/tournaments/{tournament.id}/monitor")
     assert resp.status_code == 200
-    assert "připravuje".encode() in resp.data
+    assert b"monitor_pending.jpg" in resp.data
+    assert "Pending Cup".encode() in resp.data
 
 
 def test_monitor_is_public_no_login_required(client, app):
