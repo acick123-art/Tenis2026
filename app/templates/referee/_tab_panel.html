@@ -1,0 +1,17 @@
+{# `entry`, `kind` ("court" or "bracket"), `hidden` (bool), `summaries` expected in context. #}
+{% if kind == "court" %}
+  <div class="card referee-tab-panel" id="tab-court-{{ entry.court.id }}" data-kind="court" data-court-id="{{ entry.court.id }}"
+       {% if hidden %}hidden{% endif %}>
+    <h2>{{ entry.court.name }} <span class="format-badge">{{ entry.tournament.name }}</span></h2>
+    <div class="score-widget-root">{% include "referee/_score_widget.html" %}</div>
+  </div>
+{% else %}
+  <div class="card referee-tab-panel" id="tab-bracket-{{ entry.current.id }}" data-kind="bracket"
+       {% if hidden %}hidden{% endif %}>
+    <h2>
+      {{ entry.current.court.name if entry.current.court else entry.tournament.name }}
+      <span class="format-badge">{{ entry.tournament.name }} · Pavouk</span>
+    </h2>
+    <div class="score-widget-root">{% include "referee/_score_widget.html" %}</div>
+  </div>
+{% endif %}

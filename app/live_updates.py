@@ -33,10 +33,25 @@ def get_tournament_version(tournament_id):
 
 
 def notify_referee_dashboards():
-    """Tells every open referee dashboard to reload - used for changes that
-    affect *which* tournaments/matches show up there at all (a referee gets
-    assigned/unassigned, a schedule or bracket gets generated, a tournament
-    is deleted), as opposed to score changes within an already-known match,
-    which the per-match socket room handles without a full reload.
+    """Tells every open referee dashboard to reload outright - used for
+    changes that affect *which* tournaments/matches show up there at all
+    (a referee gets assigned/unassigned, a schedule or bracket gets
+    generated, a tournament is deleted), as opposed to score changes within
+    an already-known match, which the per-match socket room handles
+    without a full reload.
     """
     socketio.emit("dashboard_update", {}, room="referee_dashboard")
+
+
+def notify_bracket_advanced():
+    """A bracket match just finished (or had its finish undone) - distinct
+    from notify_referee_dashboards() above because this happens far more
+    often, during ordinary live play, and only ever means "a match may
+    have newly become ready (or un-ready)": the dashboard just needs to
+    check for newly-ready matches to add as tabs, not reload outright -
+    reloading would also wipe out every OTHER open tab's own still-open
+    "Zápas dokončen / Vrátit poslední bod" correction view, which (like
+    Socket.IO room membership) only ever exists in that tab's own DOM, not
+    on the server. See dashboard.html's syncTabs().
+    """
+    socketio.emit("bracket_advanced", {}, room="referee_dashboard")

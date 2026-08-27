@@ -400,6 +400,81 @@ def test_court_panel_rejects_referee_not_assigned_to_the_tournament(admin_client
     assert resp.status_code == 403
 
 
+def test_bracket_match_finishing_makes_the_next_one_appear_in_entries(admin_client, app):
+    tournament = create_tournament(admin_client)
+    tournament.points_to_win = 1
+    tournament.win_margin = 1
+    db.session.commit()
+
+    for name in ["A", "B", "C", "D"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+    for name in ["A", "B", "C", "D"]:
+        admin_client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id})
+    assign_referee(tournament.id, username="refK")
+    admin_client.post(f"/tournaments/{tournament.id}/generate")
+
+    semi1, semi2 = Match.query.filter_by(tournament_id=tournament.id, round=1).order_by(Match.slot).all()
+    final = Match.query.filter_by(tournament_id=tournament.id, round=2).first()
+
+    client = admin_client
+    client.post("/logout")
+    login(client, "refK", "refpass")
+
+    resp = client.get("/referee/entries")
+    data = resp.get_json()
+    assert semi1.id in data["brackets"]
+    assert semi2.id in data["brackets"]
+    assert final.id not in data["brackets"]
+
+    client.post(f"/tournaments/{tournament.id}/matches/{semi1.id}/start")
+    client.post(f"/tournaments/{tournament.id}/matches/{semi1.id}/point", data={"entry_id": semi1.entry1_id})
+
+    # The final needs BOTH semis decided - after just one, it's still not ready.
+    data = client.get("/referee/entries").get_json()
+    assert semi1.id not in data["brackets"]  # finished - handleContinue()'s job now, not a re-fetch
+    assert final.id not in data["brackets"]
+
+    client.post(f"/tournaments/{tournament.id}/matches/{semi2.id}/start")
+    client.post(f"/tournaments/{tournament.id}/matches/{semi2.id}/point", data={"entry_id": semi2.entry1_id})
+
+    data = client.get("/referee/entries").get_json()
+    assert final.id in data["brackets"]
+
+    tab_resp = client.get(f"/referee/matches/{final.id}/tab")
+    assert tab_resp.status_code == 200
+    tab_data = tab_resp.get_json()
+    assert 'data-action="start"' in tab_data["panel_html"]
+    assert "pavouk" in tab_data["button_html"]
+
+    # A finished match is no longer "ready" - fetching its tab 404s, since
+    # syncing an already-finished match makes no sense (see bracket_tab()).
+    assert client.get(f"/referee/matches/{semi1.id}/tab").status_code == 404
+
+
+def test_court_tab_and_bracket_tab_reject_referee_not_assigned(admin_client, app):
+    tournament = create_tournament(admin_client)
+    admin_client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Kurt A"})
+    for name in ["X", "Y"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+    for name in ["X", "Y"]:
+        admin_client.post(f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id})
+    assign_referee(tournament.id, username="refL")
+    admin_client.post(f"/tournaments/{tournament.id}/generate")
+
+    match = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET).first()
+    court = match.court
+
+    make_user("outsider_ref3", "pw", User.ROLE_REFEREE)
+    client = admin_client
+    client.post("/logout")
+    login(client, "outsider_ref3", "pw")
+
+    assert client.get(f"/referee/matches/{match.id}/tab").status_code == 403
+    assert client.get(f"/referee/courts/{court.id}/tab").status_code == 403
+
+
 def test_dashboard_admin_sees_active_tournaments_without_being_assigned(admin_client, app):
     tournament = create_tournament(admin_client, name="Admin Sees All")
     for name in ["X", "Y"]:

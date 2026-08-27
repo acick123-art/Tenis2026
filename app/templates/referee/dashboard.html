@@ -5,45 +5,36 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <h1>Rozhodčí dashboard</h1>
 
-  {% if not court_entries and not bracket_entries %}
-    <div class="card">
-      <p>Nemáš přiřazený žádný turnaj se zápasy ke skórování.</p>
-    </div>
-  {% else %}
-    <div class="referee-tabs">
-      {% for entry in court_entries %}
-        <button class="btn referee-tab-btn {{ '' if loop.first else 'btn-secondary' }}" type="button"
-                data-tab-target="tab-court-{{ entry.court.id }}">
-          {{ entry.court.name }} · {{ entry.tournament.name }}
-        </button>
-      {% endfor %}
-      {% for entry in bracket_entries %}
-        <button class="btn referee-tab-btn {{ '' if (not court_entries and loop.first) else 'btn-secondary' }}" type="button"
-                data-tab-target="tab-bracket-{{ entry.current.id }}">
-          {% if entry.current.court %}{{ entry.current.court.name }} · {% endif %}{{ entry.tournament.name }} · pavouk
-        </button>
-      {% endfor %}
-    </div>
+  <div id="referee-tabs-empty" class="card" {% if court_entries or bracket_entries %}hidden{% endif %}>
+    <p>Nemáš přiřazený žádný turnaj se zápasy ke skórování.</p>
+  </div>
 
+  <div class="referee-tabs" id="referee-tabs" {% if not court_entries and not bracket_entries %}hidden{% endif %}>
     {% for entry in court_entries %}
-      <div class="card referee-tab-panel" id="tab-court-{{ entry.court.id }}" data-kind="court" data-court-id="{{ entry.court.id }}"
-           {% if not loop.first %}hidden{% endif %}>
-        <h2>{{ entry.court.name }} <span class="format-badge">{{ entry.tournament.name }}</span></h2>
-        <div class="score-widget-root">{% include "referee/_score_widget.html" %}</div>
-      </div>
+      {% set kind = "court" %}
+      {% set active = loop.first %}
+      {% include "referee/_tab_button.html" with context %}
+    {% endfor %}
+    {% for entry in bracket_entries %}
+      {% set kind = "bracket" %}
+      {% set active = (not court_entries and loop.first) %}
+      {% include "referee/_tab_button.html" with context %}
+    {% endfor %}
+  </div>
+
+  <div id="referee-tab-panels" {% if not court_entries and not bracket_entries %}hidden{% endif %}>
+    {% for entry in court_entries %}
+      {% set kind = "court" %}
+      {% set hidden = not loop.first %}
+      {% include "referee/_tab_panel.html" with context %}
     {% endfor %}
 
     {% for entry in bracket_entries %}
-      <div class="card referee-tab-panel" id="tab-bracket-{{ entry.current.id }}" data-kind="bracket"
-           {% if court_entries or not loop.first %}hidden{% endif %}>
-        <h2>
-          {{ entry.current.court.name if entry.current.court else entry.tournament.name }}
-          <span class="format-badge">{{ entry.tournament.name }} · Pavouk</span>
-        </h2>
-        <div class="score-widget-root">{% include "referee/_score_widget.html" %}</div>
-      </div>
+      {% set kind = "bracket" %}
+      {% set hidden = court_entries or not loop.first %}
+      {% include "referee/_tab_panel.html" with context %}
     {% endfor %}
-  {% endif %}
+  </div>
 
   <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
   <script>
@@ -166,9 +157,12 @@
           const wasActive = !panel.hidden;
           panel.remove();
           if (tabBtn) tabBtn.remove();
-          if (wasActive) {
-            const anotherTab = document.querySelector('[data-tab-target]');
-            if (anotherTab) anotherTab.click();
+          const anotherTab = document.querySelector('[data-tab-target]');
+          if (wasActive && anotherTab) anotherTab.click();
+          if (!anotherTab) {
+            document.getElementById('referee-tabs').hidden = true;
+            document.getElementById('referee-tab-panels').hidden = true;
+            document.getElementById('referee-tabs-empty').hidden = false;
           }
           return;
         }
@@ -215,26 +209,93 @@
         });
         socket.on('score_update', (summary) => renderSummary(summary.match_id, summary));
         // Which tournaments/matches belong on this dashboard at all can
-        // change (a referee gets assigned/unassigned, a schedule or bracket
-        // gets generated, a tournament is deleted) - a full reload is the
-        // simplest way to pick that up, since it's not just one match's
-        // score updating.
+        // change (a referee gets assigned/unassigned, a schedule or
+        // bracket gets generated, a tournament is deleted) - a full reload
+        // is the simplest way to pick that up, since it's not just one
+        // match's score updating.
         socket.on('dashboard_update', () => location.reload());
+        // A bracket match finishing (elsewhere - maybe a different
+        // referee's court) can make the next one ready for the first time.
+        // Unlike dashboard_update above, this is common during ordinary
+        // live play and never means anything should disappear (a finished
+        // match's own tab is only ever removed by handleContinue() above,
+        // when the referee looking at THAT tab actually clicks past it) -
+        // so this only ever adds, never reloads, and can't wipe out any
+        // other tab's own still-open "Zápas dokončen / Vrátit poslední
+        // bod" correction view.
+        socket.on('bracket_advanced', () => addNewlyReadyTabs());
       }
 
-      // Remembered so the auto-reload above (and any manual refresh) lands
-      // back on the court the referee was actually looking at, instead of
-      // always resetting to the first tab.
+      async function addNewlyReadyTabs() {
+        let fresh;
+        try {
+          fresh = await (await fetch('/referee/entries')).json();
+        } catch (err) {
+          return; // network hiccup - the next bracket_advanced (or a manual refresh) will retry
+        }
+
+        const knownCourtIds = Array.from(document.querySelectorAll('[data-kind="court"]')).map((el) => el.dataset.courtId);
+        const knownBracketIds = Array.from(document.querySelectorAll('[data-kind="bracket"]')).map((el) =>
+          el.id.replace('tab-bracket-', '')
+        );
+
+        const wasEmpty = document.getElementById('referee-tabs').hidden;
+        let addedAny = false;
+
+        for (const courtId of fresh.courts) {
+          if (knownCourtIds.includes(String(courtId))) continue;
+          addedAny = await addTab(`/referee/courts/${courtId}/tab`) || addedAny;
+        }
+        for (const matchId of fresh.brackets) {
+          if (knownBracketIds.includes(String(matchId))) continue;
+          addedAny = await addTab(`/referee/matches/${matchId}/tab`) || addedAny;
+        }
+
+        if (addedAny && wasEmpty) {
+          document.getElementById('referee-tabs-empty').hidden = true;
+          document.getElementById('referee-tabs').hidden = false;
+          document.getElementById('referee-tab-panels').hidden = false;
+          const firstTab = document.querySelector('[data-tab-target]');
+          if (firstTab) firstTab.click();
+        }
+      }
+
+      async function addTab(url) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) return false;
+          const { button_html, panel_html } = await response.json();
+
+          const buttonWrap = document.createElement('div');
+          buttonWrap.innerHTML = button_html.trim();
+          document.getElementById('referee-tabs').appendChild(buttonWrap.firstElementChild);
+
+          const panelWrap = document.createElement('div');
+          panelWrap.innerHTML = panel_html.trim();
+          const panel = panelWrap.firstElementChild;
+          document.getElementById('referee-tab-panels').appendChild(panel);
+          activateSummaries(panel);
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      // Remembered so a reload (the removal fallback above, or a manual
+      // refresh) lands back on the court the referee was actually looking
+      // at, instead of always resetting to the first tab.
       const ACTIVE_TAB_KEY = 'refereeActiveTab';
 
-      document.querySelectorAll('[data-tab-target]').forEach((tabBtn) => {
-        tabBtn.addEventListener('click', () => {
-          document.querySelectorAll('.referee-tab-panel').forEach((panel) => { panel.hidden = true; });
-          document.querySelectorAll('[data-tab-target]').forEach((btn) => btn.classList.add('btn-secondary'));
-          document.getElementById(tabBtn.dataset.tabTarget).hidden = false;
-          tabBtn.classList.remove('btn-secondary');
-          try { sessionStorage.setItem(ACTIVE_TAB_KEY, tabBtn.dataset.tabTarget); } catch (err) { /* ignore */ }
-        });
+      // Delegated, same reasoning as the action buttons above - a freshly
+      // added tab's button needs no separate rebinding step.
+      document.addEventListener('click', (event) => {
+        const tabBtn = event.target.closest('[data-tab-target]');
+        if (!tabBtn) return;
+        document.querySelectorAll('.referee-tab-panel').forEach((panel) => { panel.hidden = true; });
+        document.querySelectorAll('[data-tab-target]').forEach((btn) => btn.classList.add('btn-secondary'));
+        document.getElementById(tabBtn.dataset.tabTarget).hidden = false;
+        tabBtn.classList.remove('btn-secondary');
+        try { sessionStorage.setItem(ACTIVE_TAB_KEY, tabBtn.dataset.tabTarget); } catch (err) { /* ignore */ }
       });
 
       try {
