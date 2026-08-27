@@ -26,20 +26,21 @@
     </div>
 
     {% for entry in court_entries %}
-      <div class="card referee-tab-panel" id="tab-court-{{ entry.court.id }}" {% if not loop.first %}hidden{% endif %}>
+      <div class="card referee-tab-panel" id="tab-court-{{ entry.court.id }}" data-kind="court" data-court-id="{{ entry.court.id }}"
+           {% if not loop.first %}hidden{% endif %}>
         <h2>{{ entry.court.name }} <span class="format-badge">{{ entry.tournament.name }}</span></h2>
-        {% include "referee/_score_widget.html" %}
+        <div class="score-widget-root">{% include "referee/_score_widget.html" %}</div>
       </div>
     {% endfor %}
 
     {% for entry in bracket_entries %}
-      <div class="card referee-tab-panel" id="tab-bracket-{{ entry.current.id }}"
+      <div class="card referee-tab-panel" id="tab-bracket-{{ entry.current.id }}" data-kind="bracket"
            {% if court_entries or not loop.first %}hidden{% endif %}>
         <h2>
           {{ entry.current.court.name if entry.current.court else entry.tournament.name }}
           <span class="format-badge">{{ entry.tournament.name }} · Pavouk</span>
         </h2>
-        {% include "referee/_score_widget.html" %}
+        <div class="score-widget-root">{% include "referee/_score_widget.html" %}</div>
       </div>
     {% endfor %}
   {% endif %}
@@ -114,58 +115,102 @@
         return data;
       }
 
-      document.querySelectorAll('[data-action="start"]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const { matchId, tournamentId } = btn.dataset;
-          const summary = await post(tournamentId, matchId, '/start');
-          if (summary) renderSummary(matchId, summary);
-        });
-      });
+      // Delegated (not bound per-button) so buttons injected later by
+      // activateSummaries() below (after "Pokračovat na další zápas" swaps
+      // in a fresh court panel) work without any separate rebinding step.
+      document.addEventListener('click', async (event) => {
+        const btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
 
-      document.querySelectorAll('[data-action="undo"]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        if (action === 'start' || action === 'undo') {
           const { matchId, tournamentId } = btn.dataset;
-          const summary = await post(tournamentId, matchId, '/undo');
+          const path = action === 'start' ? '/start' : '/undo';
+          const summary = await post(tournamentId, matchId, path);
           if (summary) renderSummary(matchId, summary);
-        });
-      });
+          return;
+        }
 
-      document.querySelectorAll('[data-action="point"]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        if (action === 'point' || action === 'point-minus') {
           const { matchId, tournamentId, entryId } = btn.dataset;
+          const path = action === 'point' ? '/point' : '/point/remove';
           const formData = new FormData();
           formData.append('entry_id', entryId);
-          const summary = await post(tournamentId, matchId, '/point', formData);
+          const summary = await post(tournamentId, matchId, path, formData);
           if (summary) renderSummary(matchId, summary);
+          return;
+        }
+
+        if (action === 'continue') {
+          await handleContinue(btn);
+        }
+      });
+
+      // "Pokračovat na další zápas" only ever needs to change the ONE
+      // court/bracket tab the referee is looking at - the other tabs may
+      // have their own match sitting in this exact same "just finished,
+      // still correctable via Vrátit poslední bod" state, and a full
+      // window.location.reload() would wipe that out for every one of them
+      // at once (it's only ever held in the DOM, not on the server), not
+      // just the tab that was actually acted on.
+      async function handleContinue(btn) {
+        const panel = btn.closest('.referee-tab-panel');
+        if (!panel) return;
+
+        if (panel.dataset.kind === 'bracket') {
+          // A finished bracket match has no successor slot to show in its
+          // place - the dashboard route drops it from bracket_entries
+          // entirely once it has a winner - so there's nothing to fetch,
+          // just remove this tab.
+          const tabBtn = document.querySelector(`[data-tab-target="${panel.id}"]`);
+          const wasActive = !panel.hidden;
+          panel.remove();
+          if (tabBtn) tabBtn.remove();
+          if (wasActive) {
+            const anotherTab = document.querySelector('[data-tab-target]');
+            if (anotherTab) anotherTab.click();
+          }
+          return;
+        }
+
+        try {
+          const response = await fetch(`/referee/courts/${panel.dataset.courtId}/panel`);
+          if (!response.ok) throw new Error('bad response');
+          const html = await response.text();
+          const widgetRoot = panel.querySelector('.score-widget-root');
+          widgetRoot.innerHTML = html;
+          activateSummaries(widgetRoot);
+        } catch (err) {
+          // Network hiccup - falling back to a full reload is still
+          // correct (just loses other tabs' in-progress correction view,
+          // same as before this fix), better than silently doing nothing.
+          window.location.reload();
+        }
+      }
+
+      // Seeds renderSummary() from each match's initial server-rendered
+      // summary and joins its live-score socket room - run once for the
+      // whole page at load, and again (scoped to just the new fragment)
+      // after handleContinue() swaps in a fresh court panel.
+      function activateSummaries(root) {
+        const matchIds = Array.from(root.querySelectorAll('script[id^="summary-"]')).map((el) =>
+          el.id.replace('summary-', '')
+        );
+        matchIds.forEach((matchId) => {
+          const summary = JSON.parse(document.getElementById(`summary-${matchId}`).textContent);
+          renderSummary(matchId, summary);
+          if (socket && socket.connected) socket.emit('join_match', { match_id: parseInt(matchId, 10) });
         });
-      });
+      }
 
-      document.querySelectorAll('[data-action="point-minus"]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const { matchId, tournamentId, entryId } = btn.dataset;
-          const formData = new FormData();
-          formData.append('entry_id', entryId);
-          const summary = await post(tournamentId, matchId, '/point/remove', formData);
-          if (summary) renderSummary(matchId, summary);
-        });
-      });
-
-      document.querySelectorAll('[data-action="continue"]').forEach((btn) => {
-        btn.addEventListener('click', () => window.location.reload());
-      });
-
-      const matchIds = Array.from(document.querySelectorAll('script[id^="summary-"]')).map((el) =>
-        el.id.replace('summary-', '')
-      );
-
-      matchIds.forEach((matchId) => {
-        const summary = JSON.parse(document.getElementById(`summary-${matchId}`).textContent);
-        renderSummary(matchId, summary);
-      });
+      activateSummaries(document);
 
       if (socket) {
         socket.on('connect', () => {
-          matchIds.forEach((matchId) => socket.emit('join_match', { match_id: parseInt(matchId, 10) }));
+          Array.from(document.querySelectorAll('script[id^="summary-"]')).forEach((el) => {
+            const matchId = el.id.replace('summary-', '');
+            socket.emit('join_match', { match_id: parseInt(matchId, 10) });
+          });
           socket.emit('join_referee_dashboard');
         });
         socket.on('score_update', (summary) => renderSummary(summary.match_id, summary));
