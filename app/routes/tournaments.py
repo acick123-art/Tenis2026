@@ -673,15 +673,19 @@ def reset_match_result_route(tournament_id, match_id):
 def delete_tournament(tournament_id):
     tournament = Tournament.query.get_or_404(tournament_id)
     name = tournament.name
+    tournament_id = tournament.id
+    db.session.delete(tournament)
+    db.session.commit()
     # Tells any open public monitor for this tournament to reload right away
     # instead of sitting forever on its last rendered state (e.g. a bracket
     # from a tournament that no longer exists) - the monitor route below
     # then shows a "deleted" screen once it reloads. Referee dashboards are
     # told too, since a deleted tournament's matches must disappear from
-    # them as well.
-    notify_tournament(tournament.id)
+    # them as well. This has to happen *after* the commit above - a client
+    # reloading in response can otherwise still find the tournament there
+    # (not yet actually deleted) and render as if nothing happened, with no
+    # second notification ever coming to correct it.
+    notify_tournament(tournament_id)
     notify_referee_dashboards()
-    db.session.delete(tournament)
-    db.session.commit()
     flash(f"Turnaj {name} byl smazán.", "success")
     return redirect(url_for("tournaments.list_tournaments"))
