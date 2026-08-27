@@ -3,7 +3,7 @@
 {% block content %}
   <div class="monitor-view">
     <h1>{{ tournament.name }}</h1>
-    <p class="format-badge">Skupinová fáze</p>
+    <!--<p class="format-badge">Skupinová fáze</p>-->
 
     {% set both_shown = tournament.monitor_show_standings and tournament.monitor_show_crosstable %}
     {% set active_slide = "standings" if tournament.monitor_show_standings else "crosstable" %}
