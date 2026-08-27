@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Tisk{% endblock %} — {{ tournament.name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="print-page">
+  <div class="print-toolbar no-print">
+    <a href="{{ url_for('tournaments.show_tournament', tournament_id=tournament.id) }}">← Zpět na turnaj</a>
+    <button class="btn" type="button" onclick="window.print()">Tisk</button>
+  </div>
+  <div class="print-body">
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>

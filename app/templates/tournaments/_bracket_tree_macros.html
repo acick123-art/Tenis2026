@@ -1,0 +1,57 @@
+{# Shared with monitor_bracket.html (live monitor) and print/_bracket_body.html
+   (printable output) - the ranked "velký a malý pavouk" tree rendering,
+   kept in one place so both stay visually identical. Import as a module
+   (`{% import "tournaments/_bracket_tree_macros.html" as tree %}`), never
+   `{% extends %}`. #}
+
+{% macro bracket_match_box_content(match) %}
+  {% if match.is_placement_leaf %}
+    <div class="rank-label">{{ match.rank_label }}</div>
+  {% endif %}
+  <div class="row {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
+    <span>{{ match.entry1.short_label if match.entry1 else "—" }}</span>
+    {% if match.live_score %}
+      <span class="row-score row-score-live">{{ match.live_score[0] }}</span>
+    {% elif match.sets %}
+      <span class="row-score">{% for s in match.sets %}{{ s.entry1_points }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+    {% endif %}
+  </div>
+  <div class="row {% if match.winner_entry_id == match.entry2_id %}winner{% elif not match.entry2 %}bye{% endif %}">
+    <span>{{ match.entry2.short_label if match.entry2 else "—" }}</span>
+    {% if match.live_score %}
+      <span class="row-score row-score-live">{{ match.live_score[1] }}</span>
+    {% elif match.sets %}
+      <span class="row-score">{% for s in match.sets %}{{ s.entry2_points }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{# `extra` is the node decided right after this one (e.g. "O 3. místo" next
+   to "Finále") - rendered right under the main box instead of a separate
+   node elsewhere, so it sits right where it belongs regardless of how tall
+   the rest of the tree is. It's positioned absolutely (out of normal flow)
+   so it doesn't affect the main box's own height - that keeps the main box
+   itself centered against its feeders (see .bracket-node/.bracket-children),
+   with `extra` just hanging off its bottom edge rather than pulling the
+   whole pair's center away from where the main box alone would sit. Only
+   ever passed at the outermost (root) call - see callers' bracket_sections
+   handling. #}
+{% macro bracket_tree_node(node, extra=None) %}
+  <div class="bracket-node{% if extra %} bracket-node-has-extra{% endif %}">
+    {% if node.children %}
+      <div class="bracket-children{% if node.children|length == 1 %} single{% endif %}">
+        {% for child in node.children %}{{ bracket_tree_node(child) }}{% endfor %}
+      </div>
+    {% endif %}
+    <div class="bracket-match-anchor">
+      <div class="bracket-match-box">
+        {{ bracket_match_box_content(node.match) }}
+      </div>
+      {% if extra %}
+        <div class="bracket-match-box bracket-match-box-extra">
+          {{ bracket_match_box_content(extra.match) }}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endmacro %}

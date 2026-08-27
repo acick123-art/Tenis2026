@@ -1,0 +1,35 @@
+{# Expects `tournament`, `courts`, `matches_by_court` (see
+   app.routes.tournaments._group_stage_context). #}
+<h1>{{ tournament.name }} — Rozpis zápasů</h1>
+{% for court in courts %}
+  <h2>{{ court.name }}</h2>
+  {% set court_matches = matches_by_court.get(court.id, []) %}
+  {% if court_matches %}
+    <table>
+      <thead>
+        <tr><th>#</th><th>Skupina</th><th>Kolo</th><th>Zápas</th><th>Výsledek</th></tr>
+      </thead>
+      <tbody>
+        {% for match in court_matches %}
+          <tr>
+            <td>{{ match.order_in_court }}</td>
+            <td>{{ match.group.name }}</td>
+            <td>{{ match.round }}</td>
+            <td>{{ match.entry1.short_label }} vs. {{ match.entry2.short_label }}</td>
+            <td>
+              {% if match.is_finished %}
+                {{ "vítěz: " ~ match.entry1.short_label if match.winner_entry_id == match.entry1_id else "vítěz: " ~ match.entry2.short_label }}
+              {% elif match.started %}
+                probíhá
+              {% else %}
+                —
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Žádné zápasy.</p>
+  {% endif %}
+{% endfor %}

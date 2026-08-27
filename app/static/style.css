@@ -722,3 +722,33 @@ body.monitor-page .bracket-round h3 {
     --muted: #9a9a9a;
   }
 }
+
+.print-links a { margin: 0.15rem 0.3rem 0.15rem 0; display: inline-block; }
+.print-results-sub { color: var(--muted); font-size: 0.85rem; margin-top: 0.15rem; }
+
+/* Print output pages (app/templates/print/) - a plain, unbranded page
+   meant to actually be printed or saved as PDF, not browsed, so no site
+   header/nav - just the content plus a small on-screen toolbar that
+   itself never prints. */
+.print-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.print-body { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
+.print-body h1 { font-size: 1.6rem; }
+.print-body .bracket { flex-wrap: wrap; }
+
+/* Each section of the combined printout starts on its own page - printed
+   on paper, a section spilling a couple of lines onto a fresh page next
+   to its neighbour reads as a mistake, not as one continuous document. */
+.print-section { page-break-after: always; }
+.print-section:last-child { page-break-after: auto; }
+
+@media print {
+  .no-print { display: none !important; }
+  .print-body { max-width: none; padding: 0; }
+}

@@ -1,0 +1,11 @@
+{% extends "print/base.html" %}
+{% block title %}Kompletní výstup z turnaje{% endblock %}
+{% block content %}
+  {% if tournament.has_group_stage %}
+    <div class="print-section">{% include "print/_schedule_body.html" %}</div>
+    <div class="print-section">{% include "print/_standings_body.html" %}</div>
+  {% endif %}
+  <div class="print-section">{% include "print/_teams_body.html" %}</div>
+  <div class="print-section">{% include "print/_bracket_body.html" %}</div>
+  <div class="print-section">{% include "print/_results_body.html" %}</div>
+{% endblock %}

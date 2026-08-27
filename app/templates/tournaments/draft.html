@@ -9,6 +9,8 @@
     · {{ tournament.event_date }}
   </p>
 
+  {% include "tournaments/_print_links.html" %}
+
   <div class="card" id="courts-card">
     <h2>Kurty ({{ tournament.courts|length }})</h2>
     {% if tournament.courts %}

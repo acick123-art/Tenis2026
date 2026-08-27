@@ -229,6 +229,71 @@ def monitor_version_check(tournament_id):
     return jsonify({"version": get_tournament_version(tournament_id)})
 
 
+@tournaments_bp.route("/<int:tournament_id>/print/teams")
+@login_required
+@roles_required(*STAFF_ROLES)
+def print_teams(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    return render_template("print/teams.html", tournament=tournament)
+
+
+@tournaments_bp.route("/<int:tournament_id>/print/schedule")
+@login_required
+@roles_required(*STAFF_ROLES)
+def print_schedule(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if not tournament.has_group_stage:
+        abort(404)
+    return render_template("print/schedule.html", tournament=tournament, **_group_stage_context(tournament))
+
+
+@tournaments_bp.route("/<int:tournament_id>/print/standings")
+@login_required
+@roles_required(*STAFF_ROLES)
+def print_standings(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if not tournament.has_group_stage:
+        abort(404)
+    return render_template("print/standings.html", tournament=tournament, **_group_stage_context(tournament))
+
+
+@tournaments_bp.route("/<int:tournament_id>/print/bracket")
+@login_required
+@roles_required(*STAFF_ROLES)
+def print_bracket(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status not in (Tournament.STATUS_IN_PROGRESS, Tournament.STATUS_COMPLETED):
+        abort(404)
+    return render_template("print/bracket.html", tournament=tournament, **_bracket_context(tournament))
+
+
+@tournaments_bp.route("/<int:tournament_id>/print/results")
+@login_required
+@roles_required(*STAFF_ROLES)
+def print_results(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status != Tournament.STATUS_COMPLETED:
+        abort(404)
+    return render_template("print/results.html", tournament=tournament, **_bracket_context(tournament))
+
+
+@tournaments_bp.route("/<int:tournament_id>/print")
+@login_required
+@roles_required(*STAFF_ROLES)
+def print_full(tournament_id):
+    """The combined printout (schedule, standings, teams, bracket, final
+    results) - only offered once the tournament is actually over, unlike
+    the individual sections above which are each printable as soon as they
+    have real content."""
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if tournament.status != Tournament.STATUS_COMPLETED:
+        abort(400, "Kompletní tisk je dostupný až po dokončení turnaje.")
+    context = _bracket_context(tournament)
+    if tournament.has_group_stage:
+        context.update(_group_stage_context(tournament))
+    return render_template("print/full.html", tournament=tournament, **context)
+
+
 MONITOR_SECONDS_MIN = 2
 MONITOR_SECONDS_MAX = 300
 

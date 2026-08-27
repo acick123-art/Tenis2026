@@ -10,6 +10,8 @@
     · <a href="{{ url_for('tournaments.monitor_settings', tournament_id=tournament.id) }}">Nastavení monitoru</a>
   </p>
 
+  {% include "tournaments/_print_links.html" %}
+
   {% for section in bracket_sections %}
     {% if bracket_sections|length > 1 %}<h2>{{ section.label }}</h2>{% endif %}
     <div class="bracket">
