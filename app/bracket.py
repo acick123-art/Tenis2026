@@ -74,9 +74,14 @@ def _assign_bracket_courts(tournament, matches, pinned_courts=None):
     tournament's first court by name, 1 = its second, ...), overriding the
     even distribution for them - used to always put the final on the
     first court, the 3rd-place match on the second, and (see
-    build_ranked_bracket) every plate-bracket match on the third,
-    regardless of load. Does nothing if the tournament has no courts
-    configured at all.
+    build_ranked_bracket) every still-unfinished plate-bracket match on
+    the third, regardless of load. Does nothing if the tournament has no
+    courts configured at all.
+
+    Only touches `matches` - typically just the not-yet-finished ones
+    (see recompute_bracket_courts), so an already-settled match sharing a
+    court with them isn't renumbered: order_in_court for anything here
+    picks up right after whatever's already queued on that same court.
     """
     courts = sorted(tournament.courts, key=lambda c: c.name)
     if not courts:
@@ -105,13 +110,19 @@ def _assign_bracket_courts(tournament, matches, pinned_courts=None):
     # ahead of any main-bracket one - so a court doesn't show a main-bracket
     # match as up next until the plate bracket ("malý pavouk") is done with
     # it - rather than just interleaving them by round/slot.
+    touched_ids = {m.id for m in matches}
     for court in courts:
+        already_queued = [
+            m for m in tournament.matches
+            if m.phase == Match.PHASE_BRACKET and m.court_id == court.id and m.id not in touched_ids
+        ]
+        start = max([m.order_in_court or 0 for m in already_queued], default=0)
         court_matches = sorted(
             (m for m in matches if m.court_id == court.id),
             key=lambda m: (0 if m.bracket_type == Match.BRACKET_PLATE else 1, m.round, m.slot),
         )
-        for order, match in enumerate(court_matches, start=1):
-            match.order_in_court = order
+        for offset, match in enumerate(court_matches, start=1):
+            match.order_in_court = start + offset
 
 
 def _pinned_courts_for(tournament, bracket_type, all_matches):
@@ -141,11 +152,19 @@ def _pinned_courts_for(tournament, bracket_type, all_matches):
 
 def recompute_bracket_courts(tournament):
     """Re-run the current court-pinning rules (_pinned_courts_for) against
-    a bracket that was already built, without touching anything else -
-    entries, results, live scores are all left alone; only court_id and
-    order_in_court are recomputed. Useful after courts were added/renamed,
-    or after the pinning rules themselves changed, without having to
-    rebuild the bracket from scratch and lose everything already played.
+    a bracket that was already built. Only touches matches that don't have
+    a winner yet: a match that's already been played keeps the court it
+    was actually played on (and its place in that court's queue) exactly
+    as is - only entries, results and live scores are always left alone,
+    regardless. Useful after courts were added/renamed, or after the
+    pinning rules themselves changed, without having to rebuild the
+    bracket from scratch and lose everything already played.
+
+    In particular, once every one of the plate bracket's matches has a
+    winner, nothing pins its dedicated court anymore: that court simply
+    rejoins the ordinary load-balanced pool for whatever main-bracket
+    matches are still unplayed, instead of sitting reserved and unused for
+    a plate bracket that's already finished.
 
     Both brackets are assigned together in one pass (rather than one
     call per bracket_type) so that load-balancing accounts for both at
@@ -153,16 +172,18 @@ def recompute_bracket_courts(tournament):
     _assign_bracket_courts) gets one coherent play order instead of two
     independently-numbered ones.
     """
-    all_matches = [m for m in tournament.matches if m.phase == Match.PHASE_BRACKET]
-    if not all_matches:
+    unfinished = [
+        m for m in tournament.matches if m.phase == Match.PHASE_BRACKET and m.winner_entry_id is None
+    ]
+    if not unfinished:
         return
 
     pinned_courts = {}
     for bracket_type in (Match.BRACKET_MAIN, Match.BRACKET_PLATE):
-        bracket_matches = [m for m in all_matches if m.bracket_type == bracket_type]
+        bracket_matches = [m for m in unfinished if m.bracket_type == bracket_type]
         if bracket_matches:
             pinned_courts.update(_pinned_courts_for(tournament, bracket_type, bracket_matches))
-    _assign_bracket_courts(tournament, all_matches, pinned_courts)
+    _assign_bracket_courts(tournament, unfinished, pinned_courts)
 
 
 def build_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN):

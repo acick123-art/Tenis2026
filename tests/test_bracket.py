@@ -734,3 +734,70 @@ def test_recompute_bracket_courts_queues_the_plate_bracket_ahead_of_any_main_mat
     assert last_plate_index < first_main_index
     # order_in_court itself is a clean 1..N sequence with no duplicates
     assert [m.order_in_court for m in kurt_c_matches] == list(range(1, len(kurt_c_matches) + 1))
+
+
+def test_recompute_bracket_courts_leaves_an_already_finished_matchs_court_untouched(app):
+    tournament = Tournament(name="Untouched History Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    courts = make_courts(tournament, ["Kurt C", "Kurt A", "Kurt B"])
+    kurt_b = next(c for c in courts if c.name == "Kurt B")
+
+    players, main_entries = make_singles_entries(app, tournament, 8)
+    build_ranked_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN, rank_offset=1)
+    db.session.commit()
+
+    round1_match = Match.query.filter_by(tournament_id=tournament.id, bracket_type=Match.BRACKET_MAIN, round=1).first()
+    advance_ranked_result(tournament, round1_match, round1_match.entry1_id)
+    db.session.commit()
+
+    # Give it a deliberately "wrong" court/order - as if it had been
+    # played somewhere unexpected - to prove recompute leaves it alone.
+    round1_match.court_id = kurt_b.id
+    round1_match.order_in_court = 99
+    db.session.commit()
+
+    recompute_bracket_courts(tournament)
+    db.session.commit()
+
+    db.session.refresh(round1_match)
+    assert round1_match.court_id == kurt_b.id
+    assert round1_match.order_in_court == 99
+    assert round1_match.winner_entry_id == round1_match.entry1_id
+
+
+def test_recompute_bracket_courts_frees_the_plate_court_once_it_is_finished(app):
+    """Once every plate-bracket match has a winner, its dedicated court
+    stops being reserved and rejoins the ordinary load-balanced pool for
+    whatever main-bracket matches are still unplayed - it doesn't sit
+    idle just because the plate bracket used to live there."""
+    tournament = Tournament(name="Freed Court Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    courts = make_courts(tournament, ["Kurt C", "Kurt A", "Kurt B"])
+    kurt_c = next(c for c in courts if c.name == "Kurt C")
+
+    players, main_entries = make_singles_entries(app, tournament, 16)
+    plate_players, plate_entries = make_singles_entries(app, tournament, 2)
+
+    build_ranked_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN, rank_offset=1)
+    build_ranked_bracket(tournament, plate_entries, bracket_type=Match.BRACKET_PLATE, rank_offset=17)
+    db.session.commit()
+    recompute_bracket_courts(tournament)
+    db.session.commit()
+
+    plate_match = Match.query.filter_by(tournament_id=tournament.id, bracket_type=Match.BRACKET_PLATE).one()
+    assert plate_match.court_id == kurt_c.id  # reserved while still unplayed
+
+    advance_ranked_result(tournament, plate_match, plate_match.entry1_id)
+    db.session.commit()
+
+    recompute_bracket_courts(tournament)
+    db.session.commit()
+
+    unfinished_main = Match.query.filter_by(
+        tournament_id=tournament.id, bracket_type=Match.BRACKET_MAIN, winner_entry_id=None
+    ).all()
+    # with the plate bracket done, Kurt C is back in the ordinary pool -
+    # some still-unplayed main match ends up there instead of it sitting unused.
+    assert any(m.court_id == kurt_c.id for m in unfinished_main)
