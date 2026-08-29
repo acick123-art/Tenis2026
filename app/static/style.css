@@ -397,6 +397,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 .monitor-view h1 {
   font-size: 3rem;
   text-align: center;
+  margin-bottom: 1px;
 }
 .monitor-view h2 {
   margin-top: 0;
