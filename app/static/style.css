@@ -386,6 +386,22 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 
 .next-up-line { font-size: 1.1rem; margin: 0 0 0.35rem; }
 
+.court-now-next {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.court-now-next .court-now { flex: 2; min-width: 0; }
+.court-now-next .court-now p { margin: 0.3rem 0; }
+.court-now-next .court-next {
+  flex: 1;
+  min-width: 0;
+  border-left: 4px solid var(--muted);
+  padding-left: 0.75rem;
+}
+.court-now-next .court-next .next-up-label,
+.court-now-next .court-next .next-up-line { margin: 0 0 0.2rem; }
+
 .continue-wrap { border-left: 4px solid var(--accent); text-align: center; }
 .continue-wrap .finish-hint { margin: 0 0 0.75rem; text-align: left; }
 .continue-wrap .btn { width: 100%; padding: 1rem 1.5rem; font-size: 1.15rem; }
