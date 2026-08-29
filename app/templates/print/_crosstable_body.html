@@ -1,0 +1,49 @@
+{# Expects `tournament`, `groups`, `crosstables_by_group` (see
+   app.routes.tournaments._group_stage_context) - same markup as the
+   monitor's crosstable slide (_group_monitor_slides.html). #}
+<h1>{{ tournament.name }} — Křížová tabulka</h1>
+{% for group in groups %}
+  {% set crosstable = crosstables_by_group.get(group.id) %}
+  {% if crosstable and crosstable.entries %}
+    <div class="crosstable-wrap">
+      <table class="crosstable">
+        <thead>
+          <tr>
+            <th class="crosstable-col-head-name">{{ group.name }}</th>
+            {% for entry in crosstable.entries %}
+              <th class="crosstable-col-head"><span>{{ entry.short_label }}</span></th>
+            {% endfor %}
+            <th class="crosstable-extra-col">Skóre</th>
+            <th class="crosstable-extra-col">Body</th>
+            <th class="crosstable-extra-col">Pořadí</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in crosstable.grid %}
+            <tr>
+              <th>{{ line.row.entry.short_label }}</th>
+              {% for cell in line.cells %}
+                {% if cell.self %}
+                  <td class="crosstable-self crosstable-score-cell">
+                    <div class="crosstable-cell-square"><span>×</span></div>
+                  </td>
+                {% elif cell.score %}
+                  <td class="crosstable-score-cell">
+                    <div class="crosstable-cell-square"><span>{{ cell.score }}</span></div>
+                  </td>
+                {% else %}
+                  <td class="crosstable-score-cell">
+                    <div class="crosstable-cell-square"><span>—</span></div>
+                  </td>
+                {% endif %}
+              {% endfor %}
+              <td class="crosstable-extra-col">{{ line.row.points_won }}:{{ line.row.points_lost }}</td>
+              <td class="crosstable-extra-col">{{ line.row.wins }}</td>
+              <td class="crosstable-extra-col">{{ line.row.rank }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+{% endfor %}

@@ -19,6 +19,8 @@
            href="{{ url_for('tournaments.print_schedule', tournament_id=tournament.id) }}">Rozpis zápasů</a>
         <a class="btn btn-small btn-secondary" target="_blank"
            href="{{ url_for('tournaments.print_standings', tournament_id=tournament.id) }}">Pořadí ve skupinách</a>
+        <a class="btn btn-small btn-secondary" target="_blank"
+           href="{{ url_for('tournaments.print_crosstable', tournament_id=tournament.id) }}">Křížová tabulka</a>
       {% endif %}
       {% if tournament.status in ("in_progress", "completed") %}
         <a class="btn btn-small btn-secondary" target="_blank"

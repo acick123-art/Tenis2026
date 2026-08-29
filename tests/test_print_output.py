@@ -116,6 +116,7 @@ def test_print_schedule_and_standings_appear_once_group_schedule_exists(admin_cl
     resp = admin_client.get(f"/tournaments/{tournament.id}")
     assert b"print/schedule" in resp.data
     assert b"print/standings" in resp.data
+    assert b"print/crosstable" in resp.data
 
     schedule_resp = admin_client.get(f"/tournaments/{tournament.id}/print/schedule")
     assert schedule_resp.status_code == 200
@@ -128,11 +129,18 @@ def test_print_schedule_and_standings_appear_once_group_schedule_exists(admin_cl
     assert standings_resp.status_code == 200
     assert "Skupina A".encode() in standings_resp.data
 
+    crosstable_resp = admin_client.get(f"/tournaments/{tournament.id}/print/crosstable")
+    assert crosstable_resp.status_code == 200
+    assert "Křížová tabulka".encode() in crosstable_resp.data
+    assert "Skupina A".encode() in crosstable_resp.data
+    assert "P1".encode() in crosstable_resp.data and "P2".encode() in crosstable_resp.data
+
 
 def test_print_schedule_and_standings_404_without_a_group_stage(admin_client, app):
     tournament = create_tournament(admin_client)
     assert admin_client.get(f"/tournaments/{tournament.id}/print/schedule").status_code == 404
     assert admin_client.get(f"/tournaments/{tournament.id}/print/standings").status_code == 404
+    assert admin_client.get(f"/tournaments/{tournament.id}/print/crosstable").status_code == 404
 
 
 def test_print_bracket_available_once_generated(admin_client, app):

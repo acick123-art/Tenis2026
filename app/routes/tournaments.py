@@ -262,6 +262,16 @@ def print_standings(tournament_id):
     return render_template("print/standings.html", tournament=tournament, **_group_stage_context(tournament))
 
 
+@tournaments_bp.route("/<int:tournament_id>/print/crosstable")
+@login_required
+@roles_required(*STAFF_ROLES)
+def print_crosstable(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    if not tournament.has_group_stage:
+        abort(404)
+    return render_template("print/crosstable.html", tournament=tournament, **_group_stage_context(tournament))
+
+
 @tournaments_bp.route("/<int:tournament_id>/print/bracket")
 @login_required
 @roles_required(*STAFF_ROLES)
@@ -286,10 +296,10 @@ def print_results(tournament_id):
 @login_required
 @roles_required(*STAFF_ROLES)
 def print_full(tournament_id):
-    """The combined printout (schedule, standings, teams, bracket, final
-    results) - only offered once the tournament is actually over, unlike
-    the individual sections above which are each printable as soon as they
-    have real content."""
+    """The combined printout (schedule, standings, crosstable, teams,
+    bracket, final results) - only offered once the tournament is actually
+    over, unlike the individual sections above which are each printable as
+    soon as they have real content."""
     tournament = Tournament.query.get_or_404(tournament_id)
     if tournament.status != Tournament.STATUS_COMPLETED:
         abort(400, "Kompletní tisk je dostupný až po dokončení turnaje.")

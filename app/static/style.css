@@ -560,7 +560,7 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   white-space: nowrap;
 }
 
-.monitor-view .crosstable {
+.monitor-view .crosstable, .print-body .crosstable {
   font-size: 1em;
   width: 100%;
   table-layout: fixed;
