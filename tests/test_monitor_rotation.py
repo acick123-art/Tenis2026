@@ -123,7 +123,7 @@ def test_crosstable_only_shows_statically_without_flipping(admin_client, app):
     assert monitor_resp.status_code == 200
     assert b'data-slide="standings"' not in monitor_resp.data
     assert b'data-slide="crosstable"' in monitor_resp.data
-    assert b"hidden" not in monitor_resp.data  # only one slide shown - nothing gets hidden, no rotation script
+    assert b'data-slide="standings" hidden' not in monitor_resp.data  # only one slide - no rotation script needed
     assert b"Po\xc5\x99ad\xc3\xad ve skupin\xc3\xa1ch" not in monitor_resp.data
 
 

@@ -24,22 +24,28 @@
         {% set live = unfinished | selectattr("started") | list %}
         {% set up_next = unfinished | rejectattr("started") | list %}
         <h3>{{ court.name }}</h3>
-        {% if live %}
-          {% for match in live %}
-            <p>
-              {{ match.entry1.short_label }} vs. {{ match.entry2.short_label }} ({{ match.group.name }})
-              {% if match.live_score %}
-                <span class="score-inprogress">{{ match.live_score[0] }}:{{ match.live_score[1] }}</span>
-              {% endif %}
-            </p>
-          {% endfor %}
-        {% else %}
-          <p>—</p>
-        {% endif %}
-        {% if up_next %}
-          <p class="next-up-label">Připravte se</p>
-          <p class="next-up-line">{{ up_next[0].entry1.short_label }} vs. {{ up_next[0].entry2.short_label }}</p>
-        {% endif %}
+        <div class="court-now-next">
+          <div class="court-now">
+            {% if live %}
+              {% for match in live %}
+                <p>
+                  {{ match.entry1.short_label }} vs. {{ match.entry2.short_label }} ({{ match.group.name }})
+                  {% if match.live_score %}
+                    <span class="score-inprogress">{{ match.live_score[0] }}:{{ match.live_score[1] }}</span>
+                  {% endif %}
+                </p>
+              {% endfor %}
+            {% else %}
+              <p>—</p>
+            {% endif %}
+          </div>
+          {% if up_next %}
+            <div class="court-next" {% if active_slide == "crosstable" %}hidden{% endif %}>
+              <p class="next-up-label">Připravte se</p>
+              <p class="next-up-line">{{ up_next[0].entry1.short_label }} vs. {{ up_next[0].entry2.short_label }}</p>
+            </div>
+          {% endif %}
+        </div>
       {% endfor %}
     </div>
   </div>
@@ -59,6 +65,8 @@
 
         function show(index) {
           slides.forEach((el, i) => { el.hidden = i !== index; });
+          const isCrosstable = slides[index].dataset.slide === "crosstable";
+          document.querySelectorAll(".court-next").forEach((el) => { el.hidden = isCrosstable; });
         }
 
         function scheduleNext() {

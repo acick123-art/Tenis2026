@@ -138,6 +138,54 @@ def test_group_stage_monitor_shows_who_is_up_next_on_each_court(admin_client, ap
     assert resp.data.count(current_pairing) == 1
 
 
+def test_up_next_is_hidden_while_the_crosstable_slide_is_the_active_one(admin_client, app):
+    client = admin_client
+    client.post("/tournaments/new", data={"name": "CrosstableUpNextCup", "event_date": "", "format": "singles"})
+    tournament = Tournament.query.filter_by(name="CrosstableUpNextCup").first()
+
+    for name in ["A", "B", "C"]:
+        client.post("/players/new", data={"name": name, "email": ""})
+    players = {p.name: p for p in Player.query.all()}
+
+    client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Court 1"})
+    client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Group A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for name in ["A", "B", "C"]:
+        client.post(
+            f"/tournaments/{tournament.id}/entries",
+            data={"player_id": players[name].id, "group_id": group.id},
+        )
+    assign_referee(tournament.id)
+    client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    matches = (
+        Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP)
+        .order_by(Match.order_in_court)
+        .all()
+    )
+    client.post(f"/tournaments/{tournament.id}/matches/{matches[0].id}/start")
+
+    client.post(
+        f"/tournaments/{tournament.id}/monitor-settings",
+        data={
+            "monitor_show_crosstable": "on",
+            "monitor_standings_seconds": "8",
+            "monitor_crosstable_seconds": "8",
+            "monitor_bracket_seconds": "8",
+            "monitor_results_seconds": "8",
+            "monitor_schedule_seconds": "8",
+        },
+        follow_redirects=True,
+    )
+
+    resp = client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    # "Právě se hraje" itself always shows, but the "up next" hint is
+    # suppressed specifically while the crosstable is the active slide.
+    assert "Právě se hraje".encode() in resp.data
+    assert b'class="court-next" hidden' in resp.data
+
+
 def test_monitor_bracket_shows_team_name_only_and_live_score(admin_client, app):
     client = admin_client
     client.post("/tournaments/new", data={"name": "TeamNameCup", "event_date": "", "format": "doubles"})
