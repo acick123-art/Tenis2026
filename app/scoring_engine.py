@@ -50,10 +50,11 @@ def entry_has_active_match(tournament, entry_id, exclude_match_id=None):
 
 def court_has_active_match(tournament, court_id, exclude_match_id=None):
     """True if `court_id` already has another started-but-unfinished match on
-    it. Group-stage scheduling normally only ever offers one match at a time
-    per court, but a bracket court is assigned to a match as soon as it's
-    built - several matches on the same court can be simultaneously "ready"
-    (their entries already known) well before the earlier one is finished.
+    it. Only enforced for group-stage matches (see start_match) - a bracket
+    court is assigned to a match as soon as it's built, and several matches
+    on the same court can be simultaneously "ready" (their entries already
+    known) well before the earlier one is finished, so referees are trusted
+    to actually use a court just once at a time themselves there.
     """
     query = Match.query.filter(
         Match.tournament_id == tournament.id,
@@ -76,7 +77,11 @@ def start_match(match):
         if entry_has_active_match(match.tournament, entry_id, exclude_match_id=match.id):
             raise ScoringError("Jeden ze soupeřů právě hraje jiný zápas.")
 
-    if match.court_id is not None and court_has_active_match(match.tournament, match.court_id, exclude_match_id=match.id):
+    if (
+        match.phase == Match.PHASE_GROUP
+        and match.court_id is not None
+        and court_has_active_match(match.tournament, match.court_id, exclude_match_id=match.id)
+    ):
         raise ScoringError("Na tomto kurtu už právě probíhá jiný zápas.")
 
     match.started = True

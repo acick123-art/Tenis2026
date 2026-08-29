@@ -97,7 +97,40 @@ def test_start_match_rejects_double_booking(app):
         start_match(match)
 
 
-def test_start_match_rejects_court_double_booking(app):
+def test_start_match_rejects_court_double_booking_for_group_matches(app):
+    tournament, entries, match_a = make_group_match(app)
+    court = Court(tournament_id=tournament.id, name="Kurt A")
+    db.session.add(court)
+    db.session.commit()
+
+    other_players = make_singles_entries(tournament, 2)
+    match_b = Match(
+        tournament_id=tournament.id,
+        phase=Match.PHASE_GROUP,
+        round=1,
+        entry1_id=other_players[0].id,
+        entry2_id=other_players[1].id,
+    )
+    db.session.add(match_b)
+    db.session.commit()
+
+    match_a.court_id = court.id
+    match_b.court_id = court.id
+    match_a.started = True
+    db.session.commit()
+
+    assert court_has_active_match(tournament, court.id, exclude_match_id=match_b.id)
+    with pytest.raises(ScoringError):
+        start_match(match_b)
+
+
+def test_start_match_allows_court_double_booking_for_bracket_matches(app):
+    """Unlike group-stage matches, a bracket court isn't locked to one
+    match at a time - several of its matches can be simultaneously ready
+    well before an earlier one on the same court finishes (e.g. the whole
+    plate bracket sharing a court with main-bracket overflow - see
+    bracket.py's _assign_bracket_courts), and referees are trusted to
+    actually use the physical court just once at a time themselves."""
     tournament, entries = make_bracket_tournament(app, n=4)
     court = Court(tournament_id=tournament.id, name="Kurt A")
     db.session.add(court)
@@ -112,8 +145,8 @@ def test_start_match_rejects_court_double_booking(app):
     db.session.commit()
 
     assert court_has_active_match(tournament, court.id, exclude_match_id=match_b.id)
-    with pytest.raises(ScoringError):
-        start_match(match_b)
+    start_match(match_b)  # no ScoringError - the court lock doesn't apply to bracket matches
+    assert match_b.started
 
 
 def test_live_score_is_none_before_the_match_starts(app):
