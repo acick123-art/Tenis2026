@@ -8,6 +8,7 @@ from app.bracket import (
     generate_seeding,
     is_tournament_complete,
     next_power_of_two,
+    recompute_bracket_courts,
     retract_ranked_result,
 )
 from app.extensions import db
@@ -626,3 +627,71 @@ def test_build_ranked_bracket_plate_falls_back_to_the_last_court_with_fewer_than
     ).all()
     assert all_matches
     assert all(m.court_id == kurt_b.id for m in all_matches)
+
+
+def test_recompute_bracket_courts_fixes_up_an_already_built_ranked_bracket(app):
+    """Simulates the exact situation this was built for: a tournament
+    that already generated its velký/malý pavouk (e.g. before the plate
+    bracket got its own dedicated court), and now wants the court
+    assignment brought in line with the current rules - without
+    rebuilding the bracket and losing whatever's already been played."""
+    tournament = Tournament(name="Recompute Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    courts = make_courts(tournament, ["Kurt C", "Kurt A", "Kurt B"])
+    kurt_a = next(c for c in courts if c.name == "Kurt A")
+    kurt_b = next(c for c in courts if c.name == "Kurt B")
+    kurt_c = next(c for c in courts if c.name == "Kurt C")
+
+    players, main_entries = make_singles_entries(app, tournament, 8)
+    plate_players, plate_entries = make_singles_entries(app, tournament, 4)
+
+    build_ranked_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN, rank_offset=1)
+    build_ranked_bracket(tournament, plate_entries, bracket_type=Match.BRACKET_PLATE, rank_offset=9)
+    db.session.commit()
+
+    # Play out (and win) one main-bracket match, then scramble every
+    # match's court to simulate a bracket built under the old rules.
+    first_match = Match.query.filter_by(
+        tournament_id=tournament.id, bracket_type=Match.BRACKET_MAIN, round=1
+    ).first()
+    advance_ranked_result(tournament, first_match, first_match.entry1_id)
+    db.session.commit()
+
+    all_matches = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET).all()
+    for match in all_matches:
+        match.court_id = kurt_a.id
+        match.order_in_court = 1
+    db.session.commit()
+
+    recompute_bracket_courts(tournament)
+    db.session.commit()
+
+    final = Match.query.filter_by(
+        tournament_id=tournament.id, bracket_type=Match.BRACKET_MAIN, rank_range_low=1, rank_range_high=2
+    ).first()
+    third_place = Match.query.filter_by(
+        tournament_id=tournament.id, bracket_type=Match.BRACKET_MAIN, rank_range_low=3, rank_range_high=4
+    ).first()
+    plate_matches = Match.query.filter_by(tournament_id=tournament.id, bracket_type=Match.BRACKET_PLATE).all()
+
+    assert final.court_id == kurt_a.id
+    assert third_place.court_id == kurt_b.id
+    assert plate_matches
+    assert all(m.court_id == kurt_c.id for m in plate_matches)
+
+    # The already-played match's result survived untouched.
+    db.session.refresh(first_match)
+    assert first_match.winner_entry_id == first_match.entry1_id
+
+
+def test_recompute_bracket_courts_does_nothing_without_a_bracket(app):
+    tournament = Tournament(name="No Bracket Yet Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    make_courts(tournament, ["Kurt A", "Kurt B"])
+
+    recompute_bracket_courts(tournament)  # must not raise
+    db.session.commit()
+
+    assert Match.query.filter_by(tournament_id=tournament.id).count() == 0

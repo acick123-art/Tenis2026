@@ -12,6 +12,17 @@
 
   {% include "tournaments/_print_links.html" %}
 
+  {% if current_user.is_authenticated and current_user.role in ("admin", "editor") %}
+    <div class="card">
+      <form method="post"
+            action="{{ url_for('tournaments.recompute_bracket_courts_route', tournament_id=tournament.id) }}"
+            onsubmit="return confirm('Přepočítat kurty pavouku podle aktuálních pravidel (finále/o 3. místo/malý pavouk)? Zápasy, výsledky ani skóre se nezmění, jen přiřazené kurty.');">
+        {{ csrf_field() }}
+        <button class="btn btn-small btn-secondary" type="submit">Přepočítat kurty pavouku</button>
+      </form>
+    </div>
+  {% endif %}
+
   {% for section in bracket_sections %}
     {% if bracket_sections|length > 1 %}<h2>{{ section.label }}</h2>{% endif %}
     <div class="bracket">

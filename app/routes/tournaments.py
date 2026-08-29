@@ -4,7 +4,7 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import login_required
 
 from app.access_control import roles_required
-from app.bracket import bracket_render_groups, build_bracket
+from app.bracket import bracket_render_groups, build_bracket, recompute_bracket_courts
 from app.extensions import db
 from app.live_updates import get_tournament_version, notify_referee_dashboards, notify_tournament
 from app.models import Court, Group, Match, Player, Tournament, TournamentEntry, TournamentReferee, User
@@ -736,6 +736,23 @@ def generate_bracket(tournament_id):
     notify_tournament(tournament.id)
     notify_referee_dashboards()
     flash("Pavouk byl vygenerován.", "success")
+    return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
+
+
+@tournaments_bp.route("/<int:tournament_id>/bracket/recompute-courts", methods=["POST"])
+@login_required
+@roles_required(*STAFF_ROLES)
+def recompute_bracket_courts_route(tournament_id):
+    tournament = Tournament.query.get_or_404(tournament_id)
+    has_bracket = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET).first() is not None
+    if not has_bracket:
+        abort(400, "Turnaj zatím nemá vygenerovaný pavouk.")
+
+    recompute_bracket_courts(tournament)
+    db.session.commit()
+    notify_tournament(tournament.id)
+    notify_referee_dashboards()
+    flash("Kurty pavouku byly přepočítány.", "success")
     return redirect(url_for("tournaments.show_tournament", tournament_id=tournament.id))
 
 

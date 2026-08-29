@@ -105,6 +105,49 @@ def _assign_bracket_courts(tournament, matches, pinned_courts=None):
             match.order_in_court = order
 
 
+def _pinned_courts_for(tournament, bracket_type, all_matches):
+    """The fixed court-index assignments (see _assign_bracket_courts) that
+    always apply to one bracket_type's matches, whether it's being built
+    fresh or recomputed later (see recompute_bracket_courts): the plate
+    ("malý pavouk") bracket goes entirely to the third court; the main
+    bracket's final goes to the first and, in fully ranked ("velký a malý
+    pavouk") mode, its 3rd-place match to the second.
+    """
+    if bracket_type == Match.BRACKET_PLATE:
+        return {match: 2 for match in all_matches}
+
+    pinned_courts = {}
+    if any(m.is_ranked for m in all_matches):
+        final_match = next((m for m in all_matches if m.rank_range_low == 1 and m.is_placement_leaf), None)
+        third_place_match = next((m for m in all_matches if m.rank_range_low == 3 and m.is_placement_leaf), None)
+    else:
+        final_match = next((m for m in all_matches if m.round == tournament.total_rounds_for(bracket_type)), None)
+        third_place_match = None
+    if final_match is not None:
+        pinned_courts[final_match] = 0
+    if third_place_match is not None:
+        pinned_courts[third_place_match] = 1
+    return pinned_courts
+
+
+def recompute_bracket_courts(tournament):
+    """Re-run the current court-pinning rules (_pinned_courts_for) against
+    a bracket that was already built, without touching anything else -
+    entries, results, live scores are all left alone; only court_id and
+    order_in_court are recomputed. Useful after courts were added/renamed,
+    or after the pinning rules themselves changed, without having to
+    rebuild the bracket from scratch and lose everything already played.
+    """
+    for bracket_type in (Match.BRACKET_MAIN, Match.BRACKET_PLATE):
+        all_matches = [
+            m for m in tournament.matches if m.phase == Match.PHASE_BRACKET and m.bracket_type == bracket_type
+        ]
+        if not all_matches:
+            continue
+        pinned_courts = _pinned_courts_for(tournament, bracket_type, all_matches)
+        _assign_bracket_courts(tournament, all_matches, pinned_courts)
+
+
 def build_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN):
     """Create all Match rows for one of a tournament's brackets, given
     entries ordered by seed (best first). A tournament can have this called
@@ -156,11 +199,7 @@ def build_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN):
     db.session.flush()
 
     all_matches = round1_matches + later_matches
-    pinned_courts = {}
-    if bracket_type == Match.BRACKET_MAIN:
-        final_match = next((m for m in all_matches if m.round == total_rounds), None)
-        if final_match is not None:
-            pinned_courts[final_match] = 0
+    pinned_courts = _pinned_courts_for(tournament, bracket_type, all_matches) if bracket_type == Match.BRACKET_MAIN else {}
     _assign_bracket_courts(tournament, all_matches, pinned_courts)
 
     for match in round1_matches:
@@ -309,19 +348,7 @@ def build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN, r
     all_matches = [
         m for m in tournament.matches if m.phase == Match.PHASE_BRACKET and m.bracket_type == bracket_type
     ]
-    if bracket_type == Match.BRACKET_MAIN:
-        pinned_courts = {}
-        final_match = next((m for m in all_matches if m.rank_range_low == 1 and m.is_placement_leaf), None)
-        third_place_match = next((m for m in all_matches if m.rank_range_low == 3 and m.is_placement_leaf), None)
-        if final_match is not None:
-            pinned_courts[final_match] = 0
-        if third_place_match is not None:
-            pinned_courts[third_place_match] = 1
-    else:
-        # The whole plate ("malý pavouk") bracket is played on a single,
-        # dedicated court - the third by name - rather than spread across
-        # every court like the main bracket's own matches are.
-        pinned_courts = {match: 2 for match in all_matches}
+    pinned_courts = _pinned_courts_for(tournament, bracket_type, all_matches)
     _assign_bracket_courts(tournament, all_matches, pinned_courts)
 
 
