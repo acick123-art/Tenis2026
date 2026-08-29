@@ -55,6 +55,12 @@
               id="undo-point-{{ match.id }}">Vrátit poslední bod</button>
       <span id="finished-banner-{{ match.id }}" class="status-badge status-completed" hidden>Zápas dokončen</span>
     </p>
+    {% if entry.next %}
+      <p class="next-up-inline">
+        <span class="next-up-label">Připravte se</span>
+        <strong>{{ entry.next.entry1.short_label }}</strong> vs. <strong>{{ entry.next.entry2.short_label }}</strong>
+      </p>
+    {% endif %}
     <div id="continue-wrap-{{ match.id }}" class="card continue-wrap" hidden>
       <p class="finish-hint">
         Zápas dokončen. Špatné skóre? Použij „Vrátit poslední bod“ a oprav ho, nebo

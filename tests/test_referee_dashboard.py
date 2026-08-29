@@ -228,6 +228,46 @@ def test_dashboard_hides_next_up_once_current_match_is_started(admin_client, app
     assert f'id="next-up-{current_match.id}" hidden'.encode() in resp.data
 
 
+def test_score_widget_shows_who_is_next_next_to_the_undo_button_while_scoring(admin_client, app):
+    tournament = create_tournament(admin_client)
+    for name in ["A", "B", "C"]:
+        create_player(admin_client, name)
+    players = {p.name: p for p in Player.query.all()}
+
+    admin_client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Kurt A"})
+    admin_client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Skupina A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for name in ["A", "B", "C"]:
+        admin_client.post(
+            f"/tournaments/{tournament.id}/entries", data={"player_id": players[name].id, "group_id": group.id}
+        )
+    assign_referee(tournament.id, username="refH")
+    admin_client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    matches = (
+        Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP)
+        .order_by(Match.order_in_court)
+        .all()
+    )
+    current_match, next_match = matches[0], matches[1]
+    current_match.started = True
+    db.session.commit()
+
+    client = admin_client
+    client.post("/logout")
+    login(client, "refH", "refpass")
+
+    resp = client.get("/referee/")
+    assert resp.status_code == 200
+    assert b"Vr\xc3\xa1tit posledn\xc3\xad bod" in resp.data
+    assert "Připravte se".encode() in resp.data
+    assert f"<strong>{next_match.entry1.short_label}</strong>".encode() in resp.data
+    assert f"<strong>{next_match.entry2.short_label}</strong>".encode() in resp.data
+    # It shows up alongside the live scoring UI, not just before the match starts.
+    assert f'id="next-up-{current_match.id}" hidden'.encode() in resp.data
+    assert b'class="next-up-inline"' in resp.data
+
+
 def test_dashboard_hides_score_board_before_match_is_started(admin_client, app):
     tournament = create_tournament(admin_client)
     for name in ["A", "B"]:

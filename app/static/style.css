@@ -376,6 +376,15 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 
 .next-up-card { border-left: 4px solid var(--muted); }
 
+.next-up-inline {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--muted);
+  border-radius: 4px;
+  background: var(--bg);
+}
+.next-up-inline .next-up-label { display: block; margin: 0 0 0.15rem; }
+
 .next-up-label {
   color: var(--muted);
   font-size: 0.8rem;
