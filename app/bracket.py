@@ -99,8 +99,17 @@ def _assign_bracket_courts(tournament, matches, pinned_courts=None):
         match.court_id = court.id
         load[court.id] += 1
 
+    # On a court shared between both brackets (in practice only the plate
+    # bracket's own dedicated court, when the main bracket's load-balanced
+    # overflow happens to land there too), every plate match is queued
+    # ahead of any main-bracket one - so a court doesn't show a main-bracket
+    # match as up next until the plate bracket ("malý pavouk") is done with
+    # it - rather than just interleaving them by round/slot.
     for court in courts:
-        court_matches = sorted((m for m in matches if m.court_id == court.id), key=lambda m: (m.round, m.slot))
+        court_matches = sorted(
+            (m for m in matches if m.court_id == court.id),
+            key=lambda m: (0 if m.bracket_type == Match.BRACKET_PLATE else 1, m.round, m.slot),
+        )
         for order, match in enumerate(court_matches, start=1):
             match.order_in_court = order
 
@@ -137,15 +146,23 @@ def recompute_bracket_courts(tournament):
     order_in_court are recomputed. Useful after courts were added/renamed,
     or after the pinning rules themselves changed, without having to
     rebuild the bracket from scratch and lose everything already played.
+
+    Both brackets are assigned together in one pass (rather than one
+    call per bracket_type) so that load-balancing accounts for both at
+    once, and so that a court shared between them (see
+    _assign_bracket_courts) gets one coherent play order instead of two
+    independently-numbered ones.
     """
+    all_matches = [m for m in tournament.matches if m.phase == Match.PHASE_BRACKET]
+    if not all_matches:
+        return
+
+    pinned_courts = {}
     for bracket_type in (Match.BRACKET_MAIN, Match.BRACKET_PLATE):
-        all_matches = [
-            m for m in tournament.matches if m.phase == Match.PHASE_BRACKET and m.bracket_type == bracket_type
-        ]
-        if not all_matches:
-            continue
-        pinned_courts = _pinned_courts_for(tournament, bracket_type, all_matches)
-        _assign_bracket_courts(tournament, all_matches, pinned_courts)
+        bracket_matches = [m for m in all_matches if m.bracket_type == bracket_type]
+        if bracket_matches:
+            pinned_courts.update(_pinned_courts_for(tournament, bracket_type, bracket_matches))
+    _assign_bracket_courts(tournament, all_matches, pinned_courts)
 
 
 def build_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN):

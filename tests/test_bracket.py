@@ -695,3 +695,42 @@ def test_recompute_bracket_courts_does_nothing_without_a_bracket(app):
     db.session.commit()
 
     assert Match.query.filter_by(tournament_id=tournament.id).count() == 0
+
+
+def test_recompute_bracket_courts_queues_the_plate_bracket_ahead_of_any_main_match_sharing_its_court(app):
+    """When the main bracket's own load-balanced overflow lands some of
+    its matches on the plate bracket's dedicated court too (entirely
+    allowed - see build_ranked_bracket), those main-bracket matches must
+    be queued *after* every plate-bracket match on that same court, so
+    the court isn't shown as playing a main-bracket match until the
+    plate bracket ("malý pavouk") is done with it."""
+    tournament = Tournament(name="Shared Court Cup")
+    db.session.add(tournament)
+    db.session.commit()
+    courts = make_courts(tournament, ["Kurt C", "Kurt A", "Kurt B"])
+    kurt_c = next(c for c in courts if c.name == "Kurt C")
+
+    players, main_entries = make_singles_entries(app, tournament, 16)
+    plate_players, plate_entries = make_singles_entries(app, tournament, 2)
+
+    build_ranked_bracket(tournament, main_entries, bracket_type=Match.BRACKET_MAIN, rank_offset=1)
+    build_ranked_bracket(tournament, plate_entries, bracket_type=Match.BRACKET_PLATE, rank_offset=17)
+    db.session.commit()
+
+    recompute_bracket_courts(tournament)
+    db.session.commit()
+
+    kurt_c_matches = (
+        Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET, court_id=kurt_c.id)
+        .order_by(Match.order_in_court)
+        .all()
+    )
+    bracket_types_in_order = [m.bracket_type for m in kurt_c_matches]
+    # every plate match must precede every main match in this court's queue
+    assert Match.BRACKET_MAIN in bracket_types_in_order  # the scenario actually overflowed onto Kurt C
+    assert Match.BRACKET_PLATE in bracket_types_in_order
+    last_plate_index = max(i for i, bt in enumerate(bracket_types_in_order) if bt == Match.BRACKET_PLATE)
+    first_main_index = min(i for i, bt in enumerate(bracket_types_in_order) if bt == Match.BRACKET_MAIN)
+    assert last_plate_index < first_main_index
+    # order_in_court itself is a clean 1..N sequence with no duplicates
+    assert [m.order_in_court for m in kurt_c_matches] == list(range(1, len(kurt_c_matches) + 1))

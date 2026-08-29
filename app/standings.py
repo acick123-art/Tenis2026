@@ -7,7 +7,7 @@ built by hand in Excel and pasted in as a static export. Here,
 standings the group tables are computed from.
 """
 
-from app.bracket import build_bracket, build_ranked_bracket
+from app.bracket import build_bracket, build_ranked_bracket, recompute_bracket_courts
 from app.models import Match
 from app.scoring_engine import get_score_summary
 
@@ -214,4 +214,9 @@ def seed_bracket_from_groups(tournament, main_per_group=None, plate_per_group=0)
     build_ranked_bracket(
         tournament, plate_entries, bracket_type=Match.BRACKET_PLATE, rank_offset=len(main_entries) + 1
     )
+    # Each build_ranked_bracket call above already assigned courts for its
+    # own bracket in isolation; re-run it once more across both together so
+    # a court shared between them (see _assign_bracket_courts) ends up with
+    # one coherent, combined play order instead of two independent ones.
+    recompute_bracket_courts(tournament)
     return main_entries + plate_entries
