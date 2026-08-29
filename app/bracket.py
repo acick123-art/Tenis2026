@@ -73,8 +73,10 @@ def _assign_bracket_courts(tournament, matches, pinned_courts=None):
     `pinned_courts` maps specific matches to a fixed court index (0 = the
     tournament's first court by name, 1 = its second, ...), overriding the
     even distribution for them - used to always put the final on the
-    first court and the 3rd-place match on the second, regardless of load.
-    Does nothing if the tournament has no courts configured at all.
+    first court, the 3rd-place match on the second, and (see
+    build_ranked_bracket) every plate-bracket match on the third,
+    regardless of load. Does nothing if the tournament has no courts
+    configured at all.
     """
     courts = sorted(tournament.courts, key=lambda c: c.name)
     if not courts:
@@ -307,14 +309,19 @@ def build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_MAIN, r
     all_matches = [
         m for m in tournament.matches if m.phase == Match.PHASE_BRACKET and m.bracket_type == bracket_type
     ]
-    pinned_courts = {}
     if bracket_type == Match.BRACKET_MAIN:
+        pinned_courts = {}
         final_match = next((m for m in all_matches if m.rank_range_low == 1 and m.is_placement_leaf), None)
         third_place_match = next((m for m in all_matches if m.rank_range_low == 3 and m.is_placement_leaf), None)
         if final_match is not None:
             pinned_courts[final_match] = 0
         if third_place_match is not None:
             pinned_courts[third_place_match] = 1
+    else:
+        # The whole plate ("malý pavouk") bracket is played on a single,
+        # dedicated court - the third by name - rather than spread across
+        # every court like the main bracket's own matches are.
+        pinned_courts = {match: 2 for match in all_matches}
     _assign_bracket_courts(tournament, all_matches, pinned_courts)
 
 

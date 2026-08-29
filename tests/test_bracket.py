@@ -589,18 +589,40 @@ def test_build_ranked_bracket_pins_final_and_third_place_to_first_two_courts(app
     assert max(counts.values()) - min(counts.values()) <= 1
 
 
-def test_build_ranked_bracket_plate_final_is_not_pinned_to_court_a(app):
-    """Only the tournament's true final/3rd-place (main bracket, ranks
-    1-4) get the fixed courts - a plate bracket's own final (whatever its
-    rank range happens to be) is just spread in with everything else."""
+def test_build_ranked_bracket_plate_is_pinned_entirely_to_the_third_court(app):
+    """The whole plate ("malý pavouk") bracket - not just its own final -
+    is played on a single dedicated court: the third by name, regardless
+    of how the main bracket's own matches happen to be loaded."""
     tournament = Tournament(name="Plate Court Cup")
     db.session.add(tournament)
     db.session.commit()
-    make_courts(tournament, ["Kurt A", "Kurt B"])
+    courts = make_courts(tournament, ["Kurt C", "Kurt A", "Kurt B"])
+    players, entries = make_singles_entries(app, tournament, 8)
+
+    build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_PLATE, rank_offset=9)
+    db.session.commit()
+
+    kurt_c = next(c for c in courts if c.name == "Kurt C")
+    all_matches = Match.query.filter_by(
+        tournament_id=tournament.id, phase=Match.PHASE_BRACKET, bracket_type=Match.BRACKET_PLATE
+    ).all()
+    assert all_matches
+    assert all(m.court_id == kurt_c.id for m in all_matches)
+
+
+def test_build_ranked_bracket_plate_falls_back_to_the_last_court_with_fewer_than_three(app):
+    tournament = Tournament(name="Plate Court Cup Small")
+    db.session.add(tournament)
+    db.session.commit()
+    courts = make_courts(tournament, ["Kurt A", "Kurt B"])
     players, entries = make_singles_entries(app, tournament, 4)
 
     build_ranked_bracket(tournament, entries, bracket_type=Match.BRACKET_PLATE, rank_offset=9)
     db.session.commit()
 
-    all_matches = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_BRACKET).all()
-    assert all(m.court_id is not None for m in all_matches)  # still all assigned, just not pinned specifically
+    kurt_b = next(c for c in courts if c.name == "Kurt B")
+    all_matches = Match.query.filter_by(
+        tournament_id=tournament.id, phase=Match.PHASE_BRACKET, bracket_type=Match.BRACKET_PLATE
+    ).all()
+    assert all_matches
+    assert all(m.court_id == kurt_b.id for m in all_matches)
