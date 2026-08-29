@@ -677,6 +677,10 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
 html.monitor-page {
   height: 100%;
   font-size: 2vw;
+  /* Runs unattended as a kiosk display - nobody's actually moving a mouse,
+     so a stray cursor left sitting on screen (or a touchscreen's phantom
+     pointer) is just visual noise to hide. */
+  cursor: none;
 }
 
 .monitor-container {
