@@ -140,6 +140,14 @@ class Tournament(db.Model):
     monitor_show_results = db.Column(db.Boolean, nullable=False, default=True)
     monitor_results_seconds = db.Column(db.Integer, nullable=False, default=8)
 
+    # A fifth rotation candidate: the group-stage schedule broken down by
+    # court (same matches as tournaments/_groups_summary.html's "Rozpis
+    # podle kurtů" card), read-only and with finished matches struck
+    # through - unlike that admin page, nobody watching the monitor can
+    # click a "Skórovat" link.
+    monitor_show_schedule = db.Column(db.Boolean, nullable=False, default=False)
+    monitor_schedule_seconds = db.Column(db.Integer, nullable=False, default=8)
+
     entries = db.relationship(
         "TournamentEntry", back_populates="tournament", cascade="all, delete-orphan",
         order_by="TournamentEntry.seed",

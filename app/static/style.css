@@ -512,6 +512,54 @@ input[type=text], input[type=email], input[type=date], input[type=password], inp
   margin-bottom: 1rem;
 }
 
+/* "Rozpis podle kurtů" monitor slide - read-only, so no "Skórovat" links
+   like the admin page's version of this table has. Courts flow into
+   however many columns fit (auto-fill) rather than a fixed count, since a
+   tournament can have anywhere from one court to several - fewer courts
+   get wider columns, more courts wrap into a denser grid, either way
+   fitting the fixed 1080x1920 monitor frame without scrolling. */
+.schedule-courts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.5rem 1.2rem;
+  text-align: left;
+}
+.schedule-court h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1rem;
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 0.2rem;
+}
+.schedule-match-list { list-style: none; margin: 0 0 0.6rem; padding: 0; }
+.schedule-match {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.schedule-match:last-child { border-bottom: none; }
+.schedule-match-teams { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The one part of this the user actually asked for by name: a played
+   match reads as crossed off, like a referee marking up a paper sheet -
+   only the matchup itself, not its result, so the winner stays legible
+   rather than struck through along with everything else. */
+.schedule-match-done .schedule-match-teams { text-decoration: line-through; color: var(--muted); }
+.schedule-match-result {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.schedule-match-live {
+  flex: 0 0 auto;
+  color: var(--error);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .monitor-view .crosstable {
   font-size: 1em;
   width: 100%;

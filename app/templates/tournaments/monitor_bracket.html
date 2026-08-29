@@ -7,12 +7,14 @@
   <div class="monitor-view">
     <h1>{{ tournament.name }}</h1>
 
-    {% set show_group_slides = tournament.has_group_stage and (tournament.monitor_show_standings or tournament.monitor_show_crosstable) %}
+    {% set show_group_slides = tournament.has_group_stage and (tournament.monitor_show_standings or tournament.monitor_show_crosstable or tournament.monitor_show_schedule) %}
     {% set show_results_slide = monitor_results and tournament.monitor_show_results %}
     {% if tournament.has_group_stage and tournament.monitor_show_standings %}
       {% set active_slide = "standings" %}
     {% elif tournament.has_group_stage and tournament.monitor_show_crosstable %}
       {% set active_slide = "crosstable" %}
+    {% elif tournament.has_group_stage and tournament.monitor_show_schedule %}
+      {% set active_slide = "schedule" %}
     {% elif tournament.monitor_show_bracket %}
       {% set active_slide = "bracket" %}
     {% elif show_results_slide %}
@@ -118,7 +120,7 @@
     {% endif %}
   </div>
   {% include "tournaments/_live_reload_socket.html" %}
-  {% set slide_count = (1 if (tournament.has_group_stage and tournament.monitor_show_standings) else 0) + (1 if (tournament.has_group_stage and tournament.monitor_show_crosstable) else 0) + (1 if tournament.monitor_show_bracket else 0) + (1 if show_results_slide else 0) %}
+  {% set slide_count = (1 if (tournament.has_group_stage and tournament.monitor_show_standings) else 0) + (1 if (tournament.has_group_stage and tournament.monitor_show_crosstable) else 0) + (1 if (tournament.has_group_stage and tournament.monitor_show_schedule) else 0) + (1 if tournament.monitor_show_bracket else 0) + (1 if show_results_slide else 0) %}
   {% if slide_count > 1 %}
     <script>
       (function () {
@@ -127,6 +129,7 @@
         const durationsMs = {
           standings: {{ tournament.monitor_standings_seconds }} * 1000,
           crosstable: {{ tournament.monitor_crosstable_seconds }} * 1000,
+          schedule: {{ tournament.monitor_schedule_seconds }} * 1000,
           bracket: {{ tournament.monitor_bracket_seconds }} * 1000,
           results: {{ tournament.monitor_results_seconds }} * 1000,
         };

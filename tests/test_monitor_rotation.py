@@ -80,6 +80,7 @@ def test_admin_can_enable_both_and_set_durations(admin_client, app):
             "monitor_crosstable_seconds": "12",
             "monitor_bracket_seconds": "8",
             "monitor_results_seconds": "8",
+            "monitor_schedule_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -109,6 +110,7 @@ def test_crosstable_only_shows_statically_without_flipping(admin_client, app):
             "monitor_crosstable_seconds": "8",
             "monitor_bracket_seconds": "8",
             "monitor_results_seconds": "8",
+            "monitor_schedule_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -136,6 +138,7 @@ def test_standings_only_is_the_explicit_choice_too(admin_client, app):
             "monitor_crosstable_seconds": "8",
             "monitor_bracket_seconds": "8",
             "monitor_results_seconds": "8",
+            "monitor_schedule_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -235,6 +238,7 @@ def test_disabling_bracket_slide_leaves_it_out_of_the_monitor(admin_client, app)
             "monitor_crosstable_seconds": "8",
             "monitor_bracket_seconds": "8",
             "monitor_results_seconds": "8",
+            "monitor_schedule_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -298,6 +302,7 @@ def test_disabling_results_slide_leaves_it_out_of_the_monitor(admin_client, app)
             "monitor_crosstable_seconds": "8",
             "monitor_bracket_seconds": "8",
             "monitor_results_seconds": "8",
+            "monitor_schedule_seconds": "8",
         },
         follow_redirects=True,
     )
@@ -317,3 +322,50 @@ def test_results_slide_does_not_appear_before_tournament_is_finished(admin_clien
     resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
     assert resp.status_code == 200
     assert b'data-slide="results"' not in resp.data
+
+
+def test_schedule_slide_hidden_by_default(admin_client, app):
+    tournament = make_group_stage_tournament(admin_client)
+    admin_client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert b'data-slide="schedule"' not in resp.data
+
+
+def test_schedule_slide_shows_matches_by_court_read_only_with_finished_ones_struck_through(admin_client, app):
+    tournament = make_group_stage_tournament(admin_client)
+    tournament.points_to_win = 1
+    tournament.win_margin = 1
+    db.session.commit()
+    admin_client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    admin_client.post(
+        f"/tournaments/{tournament.id}/monitor-settings",
+        data={
+            "monitor_show_schedule": "on",
+            "monitor_standings_seconds": "8",
+            "monitor_crosstable_seconds": "8",
+            "monitor_bracket_seconds": "8",
+            "monitor_results_seconds": "8",
+            "monitor_schedule_seconds": "8",
+        },
+        follow_redirects=True,
+    )
+
+    match = Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP).first()
+    admin_client.post(f"/tournaments/{tournament.id}/matches/{match.id}/start")
+    admin_client.post(
+        f"/tournaments/{tournament.id}/matches/{match.id}/point", data={"entry_id": match.entry1_id}
+    )
+
+    resp = admin_client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert b'data-slide="schedule"' in resp.data
+    assert "Rozpis podle kurtů".encode() in resp.data
+    assert b"Kurt A" in resp.data
+    assert "P1".encode() in resp.data and "P2".encode() in resp.data
+    # Finished match reads as crossed off, not offered for scoring - unlike
+    # the admin page's version of this table.
+    assert b"schedule-match-done" in resp.data
+    assert b"/score" not in resp.data
