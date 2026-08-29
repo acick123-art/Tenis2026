@@ -95,6 +95,49 @@ def test_monitor_shows_group_standings(admin_client, app):
     assert b"join_tournament" in resp.data
 
 
+def test_group_stage_monitor_shows_who_is_up_next_on_each_court(admin_client, app):
+    client = admin_client
+    client.post("/tournaments/new", data={"name": "UpNextCup", "event_date": "", "format": "singles"})
+    tournament = Tournament.query.filter_by(name="UpNextCup").first()
+
+    for name in ["A", "B", "C"]:
+        client.post("/players/new", data={"name": name, "email": ""})
+    players = {p.name: p for p in Player.query.all()}
+
+    client.post(f"/tournaments/{tournament.id}/courts", data={"name": "Court 1"})
+    client.post(f"/tournaments/{tournament.id}/groups", data={"name": "Group A"})
+    group = Group.query.filter_by(tournament_id=tournament.id).first()
+    for name in ["A", "B", "C"]:
+        client.post(
+            f"/tournaments/{tournament.id}/entries",
+            data={"player_id": players[name].id, "group_id": group.id},
+        )
+    assign_referee(tournament.id)
+    client.post(f"/tournaments/{tournament.id}/groups/schedule")
+
+    # A round robin of 3 queues all 3 matches on the one court - starting
+    # the first leaves the second sitting there as "up next".
+    matches = (
+        Match.query.filter_by(tournament_id=tournament.id, phase=Match.PHASE_GROUP)
+        .order_by(Match.order_in_court)
+        .all()
+    )
+    current_match, next_match = matches[0], matches[1]
+    client.post(f"/tournaments/{tournament.id}/matches/{current_match.id}/start")
+
+    resp = client.get(f"/tournaments/{tournament.id}/monitor")
+    assert resp.status_code == 200
+    assert "Právě se hraje".encode() in resp.data
+    assert "Připravte se".encode() in resp.data
+
+    current_pairing = f"{current_match.entry1.short_label} vs. {current_match.entry2.short_label}".encode()
+    next_pairing = f"{next_match.entry1.short_label} vs. {next_match.entry2.short_label}".encode()
+    assert next_pairing in resp.data
+    # the currently-live match's pairing shows once (as the live line) -
+    # not a second time as if it were also "up next".
+    assert resp.data.count(current_pairing) == 1
+
+
 def test_monitor_bracket_shows_team_name_only_and_live_score(admin_client, app):
     client = admin_client
     client.post("/tournaments/new", data={"name": "TeamNameCup", "event_date": "", "format": "doubles"})

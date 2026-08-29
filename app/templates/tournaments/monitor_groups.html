@@ -20,7 +20,9 @@
       <h2>Právě se hraje</h2>
       {% for court in courts %}
         {% set court_matches = matches_by_court.get(court.id, []) %}
-        {% set live = court_matches | selectattr("started") | rejectattr("is_finished") | list %}
+        {% set unfinished = court_matches | rejectattr("is_finished") | list %}
+        {% set live = unfinished | selectattr("started") | list %}
+        {% set up_next = unfinished | rejectattr("started") | list %}
         <h3>{{ court.name }}</h3>
         {% if live %}
           {% for match in live %}
@@ -33,6 +35,10 @@
           {% endfor %}
         {% else %}
           <p>—</p>
+        {% endif %}
+        {% if up_next %}
+          <p class="next-up-label">Připravte se</p>
+          <p class="next-up-line">{{ up_next[0].entry1.short_label }} vs. {{ up_next[0].entry2.short_label }}</p>
         {% endif %}
       {% endfor %}
     </div>
