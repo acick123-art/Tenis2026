@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Tenis2026{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('tournaments.list_tournaments') }}">🎾 Tenis2026</a>
+    <nav>
+      <a class="nav-primary" href="{{ url_for('tournaments.list_tournaments') }}">Turnaje</a>
+      <a class="nav-primary" href="{{ url_for('players.list_players') }}">Hráči</a>
+      <a class="nav-primary" href="{{ url_for('rankings.show_rankings') }}">Žebříček</a>
+      {% if current_user.is_authenticated %}
+        {% if current_user.is_referee %}
+          <a href="{{ url_for('referee.dashboard') }}">Dashboard</a>
+        {% endif %}
+        {% if current_user.is_admin %}
+          <a class="nav-primary" href="{{ url_for('users.list_users') }}">Účty</a>
+        {% endif %}
+        <span class="nav-user">{{ current_user.full_name }} ({{ current_user.role_label }})</span>
+        <form class="inline" method="post" action="{{ url_for('auth.logout') }}">
+          {{ csrf_field() }}
+          <button type="submit" class="btn btn-small btn-secondary">Odhlásit</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Přihlásit</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="flash-messages">
+          {% for category, message in messages %}
+            <li class="flash flash-{{ category }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

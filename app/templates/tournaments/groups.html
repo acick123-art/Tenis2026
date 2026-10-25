@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ tournament.name }} — Tenis2026{% endblock %}
+{% block content %}
+  <h1>{{ tournament.name }}</h1>
+  <p>
+    <span class="status-badge status-{{ tournament.status }}">Skupinová fáze</span>
+    <span class="format-badge">{{ "Čtyřhra" if tournament.is_doubles else "Dvouhra" }}</span>
+    · {{ tournament.event_date }}
+    · <a href="{{ url_for('tournaments.monitor', tournament_id=tournament.id) }}">Veřejný monitor</a>
+    {% if current_user.is_authenticated and current_user.role in ("admin", "editor") %}
+      · <a href="{{ url_for('tournaments.monitor_settings', tournament_id=tournament.id) }}">Nastavení monitoru</a>
+    {% endif %}
+  </p>
+
+  {% include "tournaments/_print_links.html" %}
+
+  {% set editable = true %}
+  {% include "tournaments/_groups_summary.html" with context %}
+
+  {% set can_manage = current_user.is_authenticated and current_user.role in ("admin", "editor") %}
+  {% include "tournaments/_team_names_card.html" %}
+
+  {% include "tournaments/_referees_card.html" %}
+
+  {% if current_user.is_authenticated and current_user.role in ("admin", "editor") %}
+    <div class="card">
+      <h2>Generovat pavouk ze skupin</h2>
+      {% if all_group_matches_finished %}
+        <p>Ze skupin postupují týmy podle pořadí v tabulce výše (celkem {{ total_qualifiers }}
+          {{ "týmů" if tournament.is_doubles else "hráčů" }} při výchozím nastavení).</p>
+        {% if not tournament.referee_assignments %}
+          <p class="match-score">Nejdřív je potřeba přiřadit aspoň jednoho rozhodčího.</p>
+        {% endif %}
+        <form method="post" action="{{ url_for('tournaments.generate_bracket_from_groups', tournament_id=tournament.id) }}"
+              onsubmit="return confirm('Vygenerovat pavouk z výsledků skupin?');">
+          {{ csrf_field() }}
+          <label for="main_per_group">Kolik týmů z KAŽDÉ skupiny do velkého pavouka</label>
+          <input class="field" type="number" id="main_per_group" name="main_per_group"
+                 min="1" max="{{ smallest_group_size }}" value="{{ tournament.advance_per_group or 2 }}">
+
+          <label for="plate_per_group">Kolik dalších týmů z KAŽDÉ skupiny do malého pavouka (nepovinné)</label>
+          <input class="field" type="number" id="plate_per_group" name="plate_per_group"
+                 min="0" max="{{ smallest_group_size }}" value="0">
+          <p class="field-hint">
+            Nech malý pavouk na 0 pro jeden pavouk pro všechny postupující (jako dřív). Zadáš-li
+            víc, další týmy z každé skupiny (hned za těmi, co jdou do velkého) postoupí do
+            samostatného malého pavouka - oba pavouky se pak odehrají tak, aby vyšlo přesné
+            pořadí pro každého (1. místo, 2. místo, ... až po poslední místo v malém pavouku),
+            ne jen kdo z nich vyhrál.
+          </p>
+          <button class="btn" type="submit" {% if not tournament.referee_assignments %}disabled{% endif %}>
+            Vygenerovat pavouk
+          </button>
+        </form>
+      {% else %}
+        <p>Pavouk půjde vygenerovat, až budou dohrané všechny zápasy ve skupinách.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% include "tournaments/_live_reload_socket.html" %}
+{% endblock %}

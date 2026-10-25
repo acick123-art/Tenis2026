@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Skóre — {{ tournament.name }}{% endblock %}
+{% block content %}
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <p><a href="{{ url_for('tournaments.show_tournament', tournament_id=tournament.id) }}">&larr; zpět na turnaj</a></p>
+  <h1>{{ match.entry1.short_label }} vs. {{ match.entry2.short_label }}</h1>
+  <p>
+    <span class="format-badge">{{ "Skupina " + match.group.name if match.group else "Kolo " ~ match.round }}</span>
+    · na {{ tournament.points_to_win }} bodů, rozdíl {{ tournament.win_margin }}{% if tournament.tiebreak_enabled %}, tiebreak na {{ tournament.points_to_win }}:{{ tournament.points_to_win }}{% endif %}
+    · na {{ tournament.best_of_sets }} {{ "set" if tournament.best_of_sets == 1 else "sety" }}
+  </p>
+
+  <div id="score-error" class="flash flash-error" hidden></div>
+
+  <div class="score-board">
+    <div class="score-side">
+      <h2>{{ match.entry1.short_label }}</h2>
+      <div class="score-sets" id="sets-entry1"></div>
+      <div class="score-live" id="live-entry1">–</div>
+      <button class="btn btn-score" id="point-entry1" data-entry-id="{{ match.entry1_id }}" disabled>+1 bod</button>
+    </div>
+    <div class="score-side">
+      <h2>{{ match.entry2.short_label }}</h2>
+      <div class="score-sets" id="sets-entry2"></div>
+      <div class="score-live" id="live-entry2">–</div>
+      <button class="btn btn-score" id="point-entry2" data-entry-id="{{ match.entry2_id }}" disabled>+1 bod</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:1rem;">
+    <button class="btn" id="start-match">Zahájit zápas</button>
+    <button class="btn btn-secondary" id="undo-point">Vrátit poslední bod</button>
+    <span id="finished-banner" class="status-badge status-completed" hidden>Zápas dokončen</span>
+  </div>
+
+  <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+  <script>
+    const matchId = {{ match.id }};
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+    const baseUrl = "{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}".replace(/\/score$/, '');
+
+    function renderSummary(summary) {
+      document.getElementById('live-entry1').textContent = summary.current_entry1_points;
+      document.getElementById('live-entry2').textContent = summary.current_entry2_points;
+      document.getElementById('sets-entry1').textContent = summary.sets.map(s => s.entry1_points).join(' | ');
+      document.getElementById('sets-entry2').textContent = summary.sets.map(s => s.entry2_points).join(' | ');
+
+      document.getElementById('start-match').disabled = summary.started;
+      document.getElementById('point-entry1').disabled = !summary.started || summary.finished;
+      document.getElementById('point-entry2').disabled = !summary.started || summary.finished;
+      document.getElementById('finished-banner').hidden = !summary.finished;
+    }
+
+    function showError(message) {
+      const el = document.getElementById('score-error');
+      el.textContent = message;
+      el.hidden = false;
+    }
+
+    async function post(path) {
+      const response = await fetch(baseUrl + path, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken },
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        showError(data.error || 'Chyba.');
+        return null;
+      }
+      document.getElementById('score-error').hidden = true;
+      return data;
+    }
+
+    document.getElementById('start-match').addEventListener('click', async () => {
+      const summary = await post('/start');
+      if (summary) renderSummary(summary);
+    });
+
+    document.getElementById('undo-point').addEventListener('click', async () => {
+      const summary = await post('/undo');
+      if (summary) renderSummary(summary);
+    });
+
+    document.getElementById('point-entry1').addEventListener('click', () => scorePoint(document.getElementById('point-entry1').dataset.entryId));
+    document.getElementById('point-entry2').addEventListener('click', () => scorePoint(document.getElementById('point-entry2').dataset.entryId));
+
+    async function scorePoint(entryId) {
+      const formData = new FormData();
+      formData.append('entry_id', entryId);
+      const response = await fetch(baseUrl + '/point', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken },
+        body: formData,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        showError(data.error || 'Chyba.');
+        return;
+      }
+      document.getElementById('score-error').hidden = true;
+      renderSummary(data);
+    }
+
+    renderSummary({{ summary | tojson }});
+
+    // If the socket.io CDN script failed to load, live updates are lost but
+    // the buttons wired up above must keep working regardless.
+    try {
+      const socket = typeof io === 'function' ? io() : null;
+      if (socket) {
+        socket.on('connect', () => socket.emit('join_match', { match_id: matchId }));
+        socket.on('score_update', renderSummary);
+      }
+    } catch (err) {
+      console.warn('WebSocket live updates unavailable:', err);
+    }
+  </script>
+{% endblock %}

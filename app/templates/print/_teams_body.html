@@ -1,0 +1,22 @@
+{# Expects `tournament`. #}
+<h1>{{ tournament.name }} — {{ "Teamy se jmény hráčů" if tournament.is_doubles else "Hráči" }}</h1>
+<table>
+  <thead>
+    <tr>
+      <th>Nasazení</th>
+      {% if tournament.is_doubles %}<th>Tým</th>{% endif %}
+      <th>Hráči</th>
+      {% if tournament.groups %}<th>Skupina</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for entry in tournament.entries|sort(attribute="seed") %}
+      <tr>
+        <td>{{ entry.seed }}</td>
+        {% if tournament.is_doubles %}<td>{{ entry.team_name or "—" }}</td>{% endif %}
+        <td>{{ entry.players_label }}</td>
+        {% if tournament.groups %}<td>{{ entry.group.name if entry.group else "—" }}</td>{% endif %}
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>

@@ -1,0 +1,833 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f5;
+  --fg: #1d1d1f;
+  --card: #ffffff;
+  --border: #d8d8d3;
+  --accent: #1e6b3e;
+  --accent-contrast: #ffffff;
+  --muted: #6b6b66;
+  --error: #b3261e;
+}
+
+* { box-sizing: border-box; }
+
+/*
+ * Without this, any element that both sets its own `display` (e.g.
+ * `.status-badge { display: inline-block }`) and gets toggled via the
+ * plain `hidden` attribute stays visible - author rules beat the
+ * browser's default `[hidden] { display: none }` at equal specificity.
+ * Bit us for real: the "Zápas dokončen" badge was showing on a match
+ * that hadn't even started yet.
+ */
+[hidden] { display: none !important; }
+
+body {
+  height: 100%;
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.site-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.site-header .brand {
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent-contrast);
+  text-decoration: none;
+}
+
+.site-header nav {
+  display: flex;
+  align-items: center;
+}
+
+.site-header nav a {
+  color: var(--accent-contrast);
+  text-decoration: none;
+  margin-left: 1.25rem;
+  font-weight: 500;
+}
+
+.site-header nav a:hover { text-decoration: underline; }
+
+.site-header nav .nav-user {
+  margin-left: 1.25rem;
+  opacity: 0.9;
+  font-size: 0.9rem;
+}
+
+.site-header nav form.inline {
+  margin-left: 0.6rem;
+}
+
+.field-error {
+  color: var(--error);
+  font-size: 0.85rem;
+  margin: -0.75rem 0 0.75rem;
+}
+
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+h1 { margin-top: 0; }
+
+.flash-messages { list-style: none; padding: 0; margin: 0 0 1rem; }
+.flash { padding: 0.6rem 0.9rem; border-radius: 6px; margin-bottom: 0.5rem; }
+.flash-success { background: #d9f0df; color: #1e6b3e; }
+.flash-error { background: #f6dcda; color: var(--error); }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+  scroll-margin-top: 1rem;
+}
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; font-size: 0.65rem; text-transform: uppercase; }
+
+.btn {
+  display: inline-block;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.btn:hover { opacity: 0.9; }
+.btn-secondary { background: var(--muted); }
+.btn-danger { background: var(--error); }
+.btn-small { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+
+form.inline { display: inline; }
+form.team-name-form { display: flex; gap: 0.4rem; align-items: center; }
+form.team-name-form input[type=text] { width: auto; margin-bottom: 0; }
+.team-players-label { color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem; }
+
+.referee-tabs { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+.referee-tab-btn { padding: 0.9rem 1.4rem; font-size: 1.1rem; min-height: 3rem; }
+
+label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+input[type=text], input[type=email], input[type=date], input[type=password], input[type=number], select.field {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 1rem;
+  background: var(--card);
+  color: var(--fg);
+}
+
+.field-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: -0.75rem 0 0.75rem;
+}
+
+.format-badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: #e6eef5;
+  color: #2a5b82;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.status-draft { background: #eee; color: #555; }
+.status-in_progress { background: #fff2cc; color: #8a6d00; }
+.status-completed { background: #d9f0df; color: #1e6b3e; }
+
+.bracket {
+  display: flex;
+  gap: 2rem;
+  overflow-x: auto;
+  padding-bottom: 1rem;
+}
+
+.bracket-round {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  min-width: 220px;
+  gap: 1rem;
+}
+
+.bracket-round h3 { text-align: center; margin-bottom: 0.5rem; }
+
+.match-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+}
+
+.match-rank-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin-bottom: 0.2rem;
+}
+
+.match-court, .court-label {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+
+.match-player {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.25rem 0;
+}
+.match-player.winner { font-weight: 700; color: var(--accent); }
+.match-player.bye { color: var(--muted); font-style: italic; }
+
+/* A live (in-progress, not yet a finished set) point count shown next to
+   its own team's row - see Match.live_score. Red is the only signal that
+   it's provisional; no extra "live" text needed. */
+.row-score { margin-left: 0.75rem; padding-left: 0.5rem; border-left: 1px solid var(--border); }
+.row-score-live { color: var(--error); font-weight: 700; }
+
+.match-score { color: var(--muted); font-size: 0.85rem; margin-top: 0.25rem; }
+
+/* Bracket-tree diagram (monitor page, ranked "velký a malý pavouk" mode):
+   a recursive node renders its own match box, with its (up to 2) feeder
+   matches nested in a column to its left and joined by a bracket-shaped
+   connector - see monitor_bracket.html's bracket_tree_node macro. */
+.bracket-tree-wrap {
+  overflow-x: auto;
+  margin-bottom: 0;
+  padding: 0.25rem;
+}
+
+.bracket-groups-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem 2.5rem;
+  align-items: flex-start;
+  margin-top: 0.5rem;
+}
+
+/* Positioning context for the main match box plus its optional `extra`
+   box (e.g. "O 3. místo") - see the macro in monitor_bracket.html. Sized
+   to just the main box (extra is taken out of flow below, so it doesn't
+   add to this element's own height), so centering the main box against
+   its feeders (.bracket-node/.bracket-children) isn't pulled off-center
+   by the extra box's height - only .bracket-node-has-extra's margin
+   below (which the flex alignment itself doesn't see) accounts for it. */
+.bracket-match-anchor { position: relative; }
+
+/* The extra box is taken out of flow (see .bracket-match-box-extra below),
+   so its own height wouldn't otherwise be reserved by anything - without
+   this, later content (the next tier's boxes, further sections) would
+   overlap it. Sized to roughly one match box's own height plus the gap
+   below, which is a safe estimate since every box shares the same content
+   shape (an optional rank label plus exactly two rows). This margin sits
+   on the whole node (not the anchor above) so it doesn't get counted by
+   the node's own align-items: center when centering the main box against
+   its feeders. */
+.bracket-node-has-extra { margin-bottom: 5.6rem; }
+
+.bracket-match-box-extra {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 0.9rem;
+}
+
+.bracket-node { display: flex; align-items: center; }
+
+.bracket-children {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  position: relative;
+  margin-right: 28px;
+}
+.bracket-children::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  right: -40px;
+  width: 55px;
+  border-top: 2px solid var(--border);
+  border-right: 2px solid var(--border);
+  border-bottom: 2px solid var(--border);
+}
+.bracket-children.single::after {
+  top: 50%;
+  bottom: 50%;
+  border-bottom: none;
+}
+
+.bracket-match-box {
+  width: 24vw;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  padding: 0.4rem 0.6rem;
+  font-size: 1.2rem;
+  margin: 0.35rem 0.6rem;
+}
+.bracket-match-box .rank-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+.bracket-match-box .row { display: flex; justify-content: space-between; padding: 0.25rem 0; font-weight: 600; }
+.bracket-match-box .row.winner { font-weight: 700; color: var(--accent); }
+.bracket-match-box .row.bye { color: var(--muted); font-weight: 400; font-style: italic; }
+.bracket-match-box .score { color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem; }
+
+.match-form { margin-top: 0.5rem; display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.match-form select, .match-form input[type=text] {
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.score-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.score-side {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+  text-align: center;
+}
+
+.score-sets {
+  color: var(--muted);
+  min-height: 1.2rem;
+}
+
+.score-live {
+  font-size: 3.5rem;
+  font-weight: 700;
+  margin: 0.5rem 0;
+}
+
+.btn-score {
+  font-size: 1.2rem;
+  padding: 1rem 1.5rem;
+  width: 100%;
+}
+.btn-score:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.score-buttons { display: flex; gap: 0.5rem; }
+.btn-score-minus { background: var(--muted); flex: 0 0 auto; width: auto; padding: 1rem 1.1rem; }
+
+.score-not-started { text-align: center; padding: 1.5rem 0; }
+
+.btn-start-big {
+  font-size: 1.6rem;
+  padding: 1.5rem 2.5rem;
+  width: 100%;
+  max-width: 480px;
+}
+
+.btn-start-sub {
+  display: block;
+  font-size: 1rem;
+  font-weight: 400;
+  opacity: 0.9;
+  margin-top: 0.35rem;
+}
+
+.next-up-card { border-left: 4px solid var(--muted); }
+
+.next-up-inline {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--muted);
+  border-radius: 4px;
+  background: var(--bg);
+}
+.next-up-inline .next-up-label { display: block; margin: 0 0 0.15rem; }
+
+.next-up-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin: 0 0 0.35rem;
+}
+
+.next-up-line { font-size: 1.1rem; margin: 0 0 0.35rem; }
+
+.court-now-next {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.court-now-next .court-now { flex: 2; min-width: 0; }
+.court-now-next .court-now p { margin: 0.3rem 0; }
+.court-now-next .court-next {
+  flex: 1;
+  min-width: 0;
+  border-left: 4px solid var(--muted);
+  padding-left: 0.75rem;
+}
+.court-now-next .court-next .next-up-label,
+.court-now-next .court-next .next-up-line { margin: 0 0 0.2rem; }
+
+.continue-wrap { border-left: 4px solid var(--accent); text-align: center; }
+.continue-wrap .finish-hint { margin: 0 0 0.75rem; text-align: left; }
+.continue-wrap .btn { width: 100%; padding: 1rem 1.5rem; font-size: 1.15rem; }
+
+.monitor-view{
+  height: 100%;
+}
+
+.monitor-view h1 {
+  font-size: 3rem;
+  text-align: center;
+  margin-bottom: 1px;
+}
+.monitor-view h2 {
+  margin-top: 0;
+  margin-bottom: 0;
+  font-size: 2.2rem;
+  text-align: center;
+}
+.monitor-view table { font-size: 1.1rem; }
+
+/* "Turnaj se připravuje" screen - a full-bleed photo instead of plain text,
+   since this is what an unattended display sits on for as long as it takes
+   staff to set the tournament up. Fixed positioning escapes
+   .monitor-container's padding regardless of where this sits in the DOM,
+   filling the viewport edge to edge; the tournament name is kept as a
+   small overlay caption rather than dropped outright, since several
+   screens could each be pointed at a different draft tournament. */
+.monitor-pending-photo {
+  position: fixed;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.monitor-pending-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1.5rem 1rem 2rem;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0));
+}
+.monitor-pending-caption h1 {
+  margin: 0;
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* Final results slide - one centered entry per placement (team name over
+   player names, when there's a team name to show), stacked in a single
+   column rather than a compact table. A tournament can have well more
+   than a handful of placements, and this monitor is a fixed 1080x1920
+   portrait screen with no scrolling, so each row is kept deliberately
+   compact (rather than flowing into several columns) to fit a full-size
+   bracket's worth of placements in one column. */
+.final-results-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.final-results-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.final-results-row:last-child { border-bottom: none; }
+
+.final-results-badge {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.final-results-badge-champion {
+  width: 10%;
+  height: 4.2rem;
+  font-size: 2.25rem;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.final-results-badge-runner-up {
+  width: 10%;
+  height: 4.2rem;
+  font-size: 1.55rem;
+  background: #d9f0df;
+  border: 2px solid var(--accent);
+  color: var(--accent);
+}
+.final-results-badge-rest {
+  width: 10%;
+  height: 4.2rem;
+  font-size: 1.2rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.final-results-info { min-width: 90%; text-align: center; }
+.final-results-row-champion .final-results-name { font-size: 2.4rem; }
+.final-results-row-runner-up .final-results-name { font-size: 1.6rem; }
+.final-results-row-rest .final-results-name { font-size: 1.35rem; font-weight: 700; }
+.final-results-name {
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.final-results-sub {
+  color: var(--muted);
+  font-size: 1rem;
+  margin-top: 0.15rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crosstable-wrap {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+/* "Rozpis podle kurtů" monitor slide - read-only, so no "Skórovat" links
+   like the admin page's version of this table has. Courts flow into
+   however many columns fit (auto-fill) rather than a fixed count, since a
+   tournament can have anywhere from one court to several - fewer courts
+   get wider columns, more courts wrap into a denser grid, either way
+   fitting the fixed 1080x1920 monitor frame without scrolling. */
+.schedule-courts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.5rem 1.2rem;
+  text-align: left;
+}
+.schedule-court h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1rem;
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 0.2rem;
+}
+.schedule-match-list { list-style: none; margin: 0 0 0.6rem; padding: 0; }
+.schedule-match {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.schedule-match:last-child { border-bottom: none; }
+.schedule-match-teams { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The one part of this the user actually asked for by name: a played
+   match reads as crossed off, like a referee marking up a paper sheet -
+   only the matchup itself, not its result, so the winner stays legible
+   rather than struck through along with everything else. */
+.schedule-match-done .schedule-match-teams { text-decoration: line-through; color: var(--muted); }
+.schedule-match-result {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.schedule-match-live {
+  flex: 0 0 auto;
+  color: var(--error);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.monitor-view .crosstable, .print-body .crosstable {
+  font-size: 1em;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.crosstable th, .crosstable td {
+  text-align: center;
+  padding: 0.5rem 0.5rem;
+  border: 1px solid var(--border);
+}
+
+/* The team name is what matters most here - give it most of the room and
+   let the Skóre/Body/Pořadí columns (short, fixed-format content that never
+   needs more than a few characters) and the per-team score cells make do
+   with whatever's left over. */
+.crosstable th:first-child, .crosstable td:first-child { width: 26%; }
+.crosstable th.crosstable-extra-col, .crosstable td.crosstable-extra-col {
+  width: 9%;
+  padding-left: 0.2rem;
+  padding-right: 0.2rem;
+}
+.crosstable thead th.crosstable-extra-col { font-size: 0.65em; }
+
+/*
+ * `aspect-ratio` doesn't take effect on <td> - its size comes from the
+ * table layout algorithm, not the normal box-sizing one aspect-ratio
+ * hooks into. Squaring it needs the older percentage-padding trick
+ * instead: padding-top as a % is resolved against the *width* of the
+ * element it's set on, so a width:100% box with padding-top:100% always
+ * ends up exactly as tall as it is wide, whatever that width turns out
+ * to be once table-layout: fixed has divided up the row.
+ */
+.crosstable-score-cell { padding: 0.2rem; }
+
+.crosstable-cell-square {
+  position: relative;
+  width: 100%;
+  padding-top: 100%;
+}
+
+.crosstable-cell-square span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.crosstable thead th {
+  color: var(--muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  vertical-align: bottom;
+}
+
+.crosstable th:first-child, .crosstable td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--card);
+  text-align: left;
+  font-weight: 700;
+}
+
+.crosstable-col-head-name{
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+/* Sticky cells need their own background painted - a plain `tr.flash-success`
+   background doesn't show through a sticky child, so the qualifying-row
+   highlight has to be repeated here explicitly. */
+.crosstable tr.flash-success th:first-child,
+.crosstable tr.flash-success td:first-child {
+  background: #d9f0df;
+}
+
+.crosstable-self {
+  color: var(--muted);
+  background: var(--bg);
+}
+
+/*
+ * Column headers for the per-team score columns are rotated onto their
+ * side - a full-width "TEAM 12" per column adds up fast with more than a
+ * handful of teams and forces horizontal scrolling. Standing the label up
+ * lets these columns share whatever width is left over (table-layout:
+ * fixed + explicit widths on the row-label and Skóre/Body/Pořadí columns
+ * above), evenly, instead of each needing its own team-name-sized column.
+ */
+.crosstable-col-head {
+  height: 6em;
+  padding: 0.4rem 0.1rem;
+}
+
+.crosstable-col-head span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  display: inline-block;
+}
+
+.score-inprogress { color: var(--error); font-weight: 700; }
+
+/*
+ * Public monitor screens (`/tournaments/<id>/monitor`) run unattended on a
+ * portrait kiosk display - 1080x1920 and the equivalent 4K/8K portrait
+ * resolutions (2160x3840, 4320x7680). Those are exact 2x/4x multiples of
+ * each other, so scaling the root font size off viewport width keeps text
+ * the same relative size on all three instead of needing separate rules
+ * per resolution.
+ */
+html.monitor-page {
+  height: 100%;
+  font-size: 2vw;
+  /* Runs unattended as a kiosk display - nobody's actually moving a mouse,
+     so a stray cursor left sitting on screen (or a touchscreen's phantom
+     pointer) is just visual noise to hide. */
+  cursor: none;
+}
+
+.monitor-container {
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 2rem 3rem;
+}
+
+body.monitor-page .bracket {
+  flex-direction: column;
+  overflow-x: visible;
+  gap: 2rem;
+}
+
+body.monitor-page .bracket-round {
+  min-width: 100%;
+}
+
+body.monitor-page .bracket-round h3 {
+  text-align: left;
+}
+
+.table-standing-team{
+  width: 45vw;
+}
+
+/*
+ * Referee dashboard is used by hand on phones/tablets courtside, not on a
+ * desktop - narrow the container padding, stack the two-player score board
+ * instead of squeezing it side by side, and shrink the giant live-score
+ * digits so both sides plus their +1 buttons fit without horizontal
+ * scrolling on an iPhone-width viewport.
+ */
+@media (max-width: 600px) {
+  .container { padding: 0.85rem; }
+
+  .score-board { grid-template-columns: 1fr; gap: 0.6rem; }
+  .score-side { padding: 0.75rem; }
+  .score-live { font-size: 2.4rem; margin: 0.2rem 0; }
+  .score-sets { min-height: 1rem; }
+
+  .btn-start-big { font-size: 1.2rem; padding: 1.1rem 1.25rem; }
+  .btn-score { padding: 0.75rem 1rem; font-size: 1.1rem; }
+  .btn-score-minus { padding: 0.75rem 0.9rem; }
+
+  .card { padding: 0.75rem 0.9rem; margin-bottom: 0.75rem; }
+
+  /*
+   * .referee-tab-btn has flex-grow: 1 so it can share a row evenly with a
+   * sibling - but with an odd number of courts, the last button ends up
+   * alone on its row with nothing to share the grow with, and stretches
+   * across the *entire* row instead of staying the same width as the rest.
+   * A fixed 2-column grid sidesteps that: a leftover button just leaves an
+   * empty cell instead of ballooning.
+   */
+  .referee-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+  .referee-tab-btn { width: 100%; padding: 0.75rem 0.5rem; font-size: 0.95rem; }
+
+  /* The header nav doesn't fit next to the brand at phone widths - without
+     this it silently overflows the green header box (no wrap, no
+     scrolling), spilling nav links onto the plain page background below. */
+  .site-header { flex-wrap: wrap; row-gap: 0.5rem; }
+  .site-header nav { flex-wrap: wrap; row-gap: 0.5rem; }
+  .site-header nav a, .site-header nav .nav-user, .site-header nav form.inline {
+    margin-left: 0;
+    margin-right: 0.9rem;
+  }
+
+  /*
+   * A referee working the dashboard courtside doesn't need the general
+   * site nav (Turnaje/Hráči/Žebříček/Účty) - dropping it collapses the
+   * header back to a single, short row instead of the two it takes
+   * everywhere else on a phone-width screen.
+   */
+  body.referee-dashboard-page .site-header { padding: 0.4rem 0.75rem; row-gap: 0; }
+  body.referee-dashboard-page .site-header .brand { font-size: 1rem; }
+  body.referee-dashboard-page .site-header nav .nav-primary { display: none; }
+}
+
+@media (min-width: 601px) and (max-width: 1024px) {
+  .container { padding: 1.25rem; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181a;
+    --fg: #ececec;
+    --card: #202224;
+    --border: #35383b;
+    --muted: #9a9a9a;
+  }
+}
+
+.print-links a { margin: 0.15rem 0.3rem 0.15rem 0; display: inline-block; }
+.print-results-sub { color: var(--muted); font-size: 0.85rem; margin-top: 0.15rem; }
+
+/* Print output pages (app/templates/print/) - a plain, unbranded page
+   meant to actually be printed or saved as PDF, not browsed, so no site
+   header/nav - just the content plus a small on-screen toolbar that
+   itself never prints. */
+.print-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.print-body { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
+.print-body h1 { font-size: 1.6rem; }
+.print-body .bracket { flex-wrap: wrap; }
+
+/* Each section of the combined printout starts on its own page - printed
+   on paper, a section spilling a couple of lines onto a fresh page next
+   to its neighbour reads as a mistake, not as one continuous document. */
+.print-section { page-break-after: always; }
+.print-section:last-child { page-break-after: auto; }
+
+@media print {
+  .no-print { display: none !important; }
+  .print-body { max-width: none; padding: 0; }
+}

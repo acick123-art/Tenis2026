@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Hráči — Tenis2026{% endblock %}
+{% block content %}
+  <h1>Hráči</h1>
+  <p><a class="btn" href="{{ url_for('players.new_player') }}">+ Nový hráč</a></p>
+
+  <div class="card">
+    {% if players %}
+      <table>
+        <thead>
+          <tr><th>Jméno</th><th>Email</th><th>Body celkem</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for player in players %}
+            <tr>
+              <td><a href="{{ url_for('players.show_player', player_id=player.id) }}">{{ player.name }}</a></td>
+              <td>{{ player.email or "—" }}</td>
+              <td>{{ player.total_points }}</td>
+              <td>
+                <form class="inline" method="post" action="{{ url_for('players.delete_player', player_id=player.id) }}"
+                      onsubmit="return confirm('Opravdu smazat hráče {{ player.name }}?');">
+                  {{ csrf_field() }}
+                  <button class="btn btn-danger btn-small" type="submit">Smazat</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>Zatím žádní hráči.</p>
+    {% endif %}
+  </div>
+{% endblock %}

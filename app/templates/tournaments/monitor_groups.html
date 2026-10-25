@@ -1,0 +1,86 @@
+{% extends "monitor_base.html" %}
+{% block title %}{{ tournament.name }} — Monitor{% endblock %}
+{% block content %}
+  <div class="monitor-view">
+    <h1>{{ tournament.name }}</h1>
+    <!--<p class="format-badge">Skupinová fáze</p>-->
+
+    {% if tournament.monitor_show_standings %}
+      {% set active_slide = "standings" %}
+    {% elif tournament.monitor_show_crosstable %}
+      {% set active_slide = "crosstable" %}
+    {% elif tournament.monitor_show_schedule %}
+      {% set active_slide = "schedule" %}
+    {% else %}
+      {% set active_slide = none %}
+    {% endif %}
+    {% include "tournaments/_group_monitor_slides.html" %}
+
+    <div class="card">
+      <h2>Právě se hraje</h2>
+      {% for court in courts %}
+        {% set court_matches = matches_by_court.get(court.id, []) %}
+        {% set unfinished = court_matches | rejectattr("is_finished") | list %}
+        {% set live = unfinished | selectattr("started") | list %}
+        {% set up_next = unfinished | rejectattr("started") | list %}
+        <h3>{{ court.name }}</h3>
+        <div class="court-now-next">
+          <div class="court-now">
+            {% if live %}
+              {% for match in live %}
+                <p>
+                  {{ match.entry1.short_label }} vs. {{ match.entry2.short_label }} ({{ match.group.name }})
+                  {% if match.live_score %}
+                    <span class="score-inprogress">{{ match.live_score[0] }}:{{ match.live_score[1] }}</span>
+                  {% endif %}
+                </p>
+              {% endfor %}
+            {% else %}
+              <p>—</p>
+            {% endif %}
+          </div>
+          {% if up_next %}
+            <div class="court-next" {% if active_slide == "crosstable" %}hidden{% endif %}>
+              <p class="next-up-label">Připravte se</p>
+              <p class="next-up-line">{{ up_next[0].entry1.short_label }} vs. {{ up_next[0].entry2.short_label }}</p>
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% include "tournaments/_live_reload_socket.html" %}
+  {% set slide_count = (1 if tournament.monitor_show_standings else 0) + (1 if tournament.monitor_show_crosstable else 0) + (1 if tournament.monitor_show_schedule else 0) %}
+  {% if slide_count > 1 %}
+    <script>
+      (function () {
+        const slides = document.querySelectorAll(".monitor-slide");
+        if (slides.length < 2) return;
+        const durationsMs = {
+          standings: {{ tournament.monitor_standings_seconds }} * 1000,
+          crosstable: {{ tournament.monitor_crosstable_seconds }} * 1000,
+          schedule: {{ tournament.monitor_schedule_seconds }} * 1000,
+        };
+        let current = 0;
+
+        function show(index) {
+          slides.forEach((el, i) => { el.hidden = i !== index; });
+          const isCrosstable = slides[index].dataset.slide === "crosstable";
+          document.querySelectorAll(".court-next").forEach((el) => { el.hidden = isCrosstable; });
+        }
+
+        function scheduleNext() {
+          const seconds = durationsMs[slides[current].dataset.slide] || 8000;
+          setTimeout(() => {
+            current = (current + 1) % slides.length;
+            show(current);
+            scheduleNext();
+          }, seconds);
+        }
+
+        show(0);
+        scheduleNext();
+      })();
+    </script>
+  {% endif %}
+{% endblock %}

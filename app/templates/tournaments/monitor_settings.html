@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Nastavení monitoru — {{ tournament.name }}{% endblock %}
+{% block content %}
+  <h1>{{ tournament.name }}</h1>
+  <p>
+    <a href="{{ url_for('tournaments.show_tournament', tournament_id=tournament.id) }}">&larr; zpět na turnaj</a>
+    · <a href="{{ url_for('tournaments.monitor', tournament_id=tournament.id) }}">Veřejný monitor</a>
+  </p>
+
+  <div class="card">
+    <h2>Zobrazení na monitoru</h2>
+    <p class="match-score">
+      Vyber, co se má na monitoru zobrazovat: tabulka pořadí, klasická
+      křížová tabulka (kdo s kým a jak hrál), rozpis podle kurtů, pavouk
+      (jakmile je vygenerovaný) a výsledky turnaje (jakmile je turnaj
+      dohraný). Když necháš zapnuté víc než jedno z nich, bude se mezi
+      nimi automaticky střídat po nastavené době. Když necháš zapnuté jen
+      jedno, žádné střídání neprobíhá a zůstane zobrazené natrvalo.
+    </p>
+    <form method="post">
+      {{ csrf_field() }}
+      <label>
+        <input type="checkbox" name="monitor_show_standings" {% if tournament.monitor_show_standings %}checked{% endif %}>
+        Zobrazovat tabulku pořadí
+      </label>
+
+      <label for="monitor_standings_seconds">Doba zobrazení tabulky pořadí, pokud se střídá (sekundy)</label>
+      <input type="number" id="monitor_standings_seconds" name="monitor_standings_seconds" class="field"
+             min="2" max="300" value="{{ tournament.monitor_standings_seconds }}">
+
+      <label>
+        <input type="checkbox" name="monitor_show_crosstable" {% if tournament.monitor_show_crosstable %}checked{% endif %}>
+        Zobrazovat křížovou tabulku
+      </label>
+
+      <label for="monitor_crosstable_seconds">Doba zobrazení křížové tabulky, pokud se střídá (sekundy)</label>
+      <input type="number" id="monitor_crosstable_seconds" name="monitor_crosstable_seconds" class="field"
+             min="2" max="300" value="{{ tournament.monitor_crosstable_seconds }}">
+
+      <label>
+        <input type="checkbox" name="monitor_show_schedule" {% if tournament.monitor_show_schedule %}checked{% endif %}>
+        Zobrazovat rozpis podle kurtů
+      </label>
+
+      <label for="monitor_schedule_seconds">Doba zobrazení rozpisu podle kurtů, pokud se střídá (sekundy)</label>
+      <input type="number" id="monitor_schedule_seconds" name="monitor_schedule_seconds" class="field"
+             min="2" max="300" value="{{ tournament.monitor_schedule_seconds }}">
+
+      <label>
+        <input type="checkbox" name="monitor_show_bracket" {% if tournament.monitor_show_bracket %}checked{% endif %}>
+        Zobrazovat pavouk
+      </label>
+
+      <label for="monitor_bracket_seconds">Doba zobrazení pavouka, pokud se střídá (sekundy)</label>
+      <input type="number" id="monitor_bracket_seconds" name="monitor_bracket_seconds" class="field"
+             min="2" max="300" value="{{ tournament.monitor_bracket_seconds }}">
+
+      <label>
+        <input type="checkbox" name="monitor_show_results" {% if tournament.monitor_show_results %}checked{% endif %}>
+        Zobrazovat výsledky turnaje
+      </label>
+
+      <label for="monitor_results_seconds">Doba zobrazení výsledků turnaje, pokud se střídá (sekundy)</label>
+      <input type="number" id="monitor_results_seconds" name="monitor_results_seconds" class="field"
+             min="2" max="300" value="{{ tournament.monitor_results_seconds }}">
+
+      <button class="btn" type="submit">Uložit</button>
+    </form>
+  </div>
+{% endblock %}

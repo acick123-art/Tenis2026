@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{{ tournament.name }} — Tenis2026{% endblock %}
+{% block content %}
+  <h1>{{ tournament.name }}</h1>
+  <p>
+    <span class="status-badge status-{{ tournament.status }}">{{ tournament.status }}</span>
+    <span class="format-badge">{{ "Čtyřhra" if tournament.is_doubles else "Dvouhra" }}</span>
+    · {{ tournament.event_date }}
+    · <a href="{{ url_for('tournaments.monitor', tournament_id=tournament.id) }}">Veřejný monitor</a>
+    · <a href="{{ url_for('tournaments.monitor_settings', tournament_id=tournament.id) }}">Nastavení monitoru</a>
+  </p>
+
+  {% include "tournaments/_print_links.html" %}
+
+  {% if current_user.is_authenticated and current_user.role in ("admin", "editor") %}
+    <div class="card">
+      <form method="post"
+            action="{{ url_for('tournaments.recompute_bracket_courts_route', tournament_id=tournament.id) }}"
+            onsubmit="return confirm('Přepočítat kurty pavouku podle aktuálních pravidel (finále/o 3. místo/malý pavouk)? Zápasy, výsledky ani skóre se nezmění, jen přiřazené kurty.');">
+        {{ csrf_field() }}
+        <button class="btn btn-small btn-secondary" type="submit">Přepočítat kurty pavouku</button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% for section in bracket_sections %}
+    {% if bracket_sections|length > 1 %}<h2>{{ section.label }}</h2>{% endif %}
+    <div class="bracket">
+      {% for round_number in range(1, section.total_rounds + 1) %}
+        <div class="bracket-round">
+          <h3>
+            {% if section.ranked %}Kolo {{ round_number }}
+            {% elif round_number == section.total_rounds %}Finále
+            {% elif round_number == section.total_rounds - 1 %}Semifinále
+            {% elif round_number == section.total_rounds - 2 %}Čtvrtfinále
+            {% else %}Kolo {{ round_number }}
+            {% endif %}
+          </h3>
+          {% for match in section.rounds.get(round_number, []) %}
+            <div class="match-card">
+              {% if match.rank_label %}<div class="match-rank-label">{{ match.rank_label }}</div>{% endif %}
+              {% if match.court %}<div class="match-court">{{ match.court.name }}</div>{% endif %}
+              <div class="match-player {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
+                <span>{{ match.entry1.short_label if match.entry1 else "—" }}</span>
+                {% if match.live_score %}
+                  <span class="row-score row-score-live">{{ match.live_score[0] }}</span>
+                {% elif match.sets %}
+                  <span class="row-score">{% for s in match.sets %}{{ s.entry1_points }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+                {% endif %}
+              </div>
+              <div class="match-player {% if match.winner_entry_id == match.entry2_id %}winner{% elif not match.entry2 %}bye{% endif %}">
+                <span>{{ match.entry2.short_label if match.entry2 else "—" }}</span>
+                {% if match.live_score %}
+                  <span class="row-score row-score-live">{{ match.live_score[1] }}</span>
+                {% elif match.sets %}
+                  <span class="row-score">{% for s in match.sets %}{{ s.entry2_points }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+                {% endif %}
+              </div>
+
+              {% if match.is_ready and tournament.can_be_scored_by(current_user) %}
+                <p><a class="btn btn-small" href="{{ url_for('scoring.score_match', tournament_id=tournament.id, match_id=match.id) }}">Skórovat naživo</a></p>
+              {% elif match.is_finished and current_user.is_admin %}
+                <form class="match-form" method="post"
+                      action="{{ url_for('tournaments.reset_match_result_route', tournament_id=tournament.id, match_id=match.id) }}"
+                      onsubmit="return confirm('Zrušit zapsaný výsledek tohoto zápasu? Pokud vítěz už postoupil a odehrál další kolo, zruší se i výsledky navazujících zápasů - budou se muset odehrát znovu.');">
+                  {{ csrf_field() }}
+                  <button class="btn btn-small btn-danger" type="submit">Opravit výsledek</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+
+  {% if tournament.has_group_stage %}
+    <h2>Skupinová fáze (dohráno)</h2>
+    {% set editable = false %}
+    {% include "tournaments/_groups_summary.html" with context %}
+  {% endif %}
+
+  {% set can_manage = current_user.is_authenticated and current_user.role in ("admin", "editor") %}
+  {% include "tournaments/_team_names_card.html" %}
+
+  {% include "tournaments/_referees_card.html" %}
+
+  {% if results %}
+    <div class="card">
+      <h2>Výsledky turnaje</h2>
+      <table>
+        <thead><tr><th>Hráč</th><th>Umístění</th><th>Body</th></tr></thead>
+        <tbody>
+          {% for result in results %}
+            {% if not result.partner_id or result.player_id < result.partner_id %}
+              <tr>
+                <td>
+                  <a href="{{ url_for('players.show_player', player_id=result.player_id) }}">{{ result.player.name }}</a>
+                  {% if result.partner %}
+                    / <a href="{{ url_for('players.show_player', player_id=result.partner_id) }}">{{ result.partner.name }}</a>
+                  {% endif %}
+                </td>
+                <td>{{ result.placement }}</td>
+                <td>{{ result.points }}</td>
+              </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  {% include "tournaments/_live_reload_socket.html" %}
+{% endblock %}

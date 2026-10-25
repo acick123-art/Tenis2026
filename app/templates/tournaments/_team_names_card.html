@@ -1,0 +1,30 @@
+{# Team-name editing for doubles tournaments, shown after the draft page too -
+   who's playing is locked once entries are attached to matches, but the team
+   name itself is cosmetic and can still be changed. Expects `tournament` and
+   `can_manage` in context. #}
+{% if tournament.is_doubles and can_manage %}
+  <div class="card" id="entries-card">
+    <h2>Upravit názvy týmů</h2>
+    <table>
+      <thead>
+        <tr><th>Hráči</th><th>Název týmu</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for entry in tournament.entries %}
+          <tr>
+            <td>{{ entry.players_label }}</td>
+            <td colspan="2">
+              <form class="inline team-name-form" method="post"
+                    action="{{ url_for('tournaments.set_entry_team_name', tournament_id=tournament.id, entry_id=entry.id) }}">
+                {{ csrf_field() }}
+                <input type="text" name="team_name" value="{{ entry.team_name or '' }}"
+                       placeholder="{{ entry.players_label }}">
+                <button class="btn btn-small btn-secondary" type="submit">Uložit</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}

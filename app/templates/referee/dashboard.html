@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+{% block title %}Rozhodčí dashboard — Tenis2026{% endblock %}
+{% block body_class %}referee-dashboard-page{% endblock %}
+{% block content %}
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <h1>Rozhodčí dashboard</h1>
+
+  <div id="referee-tabs-empty" class="card" {% if court_entries or bracket_entries %}hidden{% endif %}>
+    <p>Nemáš přiřazený žádný turnaj se zápasy ke skórování.</p>
+  </div>
+
+  <div class="referee-tabs" id="referee-tabs" {% if not court_entries and not bracket_entries %}hidden{% endif %}>
+    {% for entry in court_entries %}
+      {% set kind = "court" %}
+      {% set active = loop.first %}
+      {% include "referee/_tab_button.html" with context %}
+    {% endfor %}
+    {% for entry in bracket_entries %}
+      {% set kind = "bracket" %}
+      {% set active = (not court_entries and loop.first) %}
+      {% include "referee/_tab_button.html" with context %}
+    {% endfor %}
+  </div>
+
+  <div id="referee-tab-panels" {% if not court_entries and not bracket_entries %}hidden{% endif %}>
+    {% for entry in court_entries %}
+      {% set kind = "court" %}
+      {% set hidden = not loop.first %}
+      {% include "referee/_tab_panel.html" with context %}
+    {% endfor %}
+
+    {% for entry in bracket_entries %}
+      {% set kind = "bracket" %}
+      {% set hidden = court_entries or not loop.first %}
+      {% include "referee/_tab_panel.html" with context %}
+    {% endfor %}
+  </div>
+
+  <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+  <script>
+    (function () {
+      const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+      // If the socket.io CDN script failed to load (offline, blocked network),
+      // `io` won't exist - live updates are lost but the start/point/undo
+      // buttons below must keep working regardless, so this can't throw here.
+      let socket = null;
+      try {
+        socket = typeof io === 'function' ? io() : null;
+      } catch (err) {
+        console.warn('WebSocket live updates unavailable:', err);
+      }
+
+      function renderSummary(matchId, summary) {
+        // Before the match starts there's nothing to score yet, so the whole
+        // point-scoring board stays hidden behind a single big "start" CTA.
+        // Who's up next is only useful during that same waiting period - once
+        // the match is under way, the referee already knows who's on court.
+        const notStartedEl = document.getElementById(`not-started-${matchId}`);
+        const liveWrapEl = document.getElementById(`live-wrap-${matchId}`);
+        const nextUpEl = document.getElementById(`next-up-${matchId}`);
+        if (notStartedEl) notStartedEl.hidden = summary.started;
+        if (liveWrapEl) liveWrapEl.hidden = !summary.started;
+        if (nextUpEl) nextUpEl.hidden = summary.started;
+
+        document.getElementById(`live-entry1-${matchId}`).textContent = summary.current_entry1_points;
+        document.getElementById(`live-entry2-${matchId}`).textContent = summary.current_entry2_points;
+        document.getElementById(`sets-entry1-${matchId}`).textContent = summary.sets.map(s => s.entry1_points).join(' | ');
+        document.getElementById(`sets-entry2-${matchId}`).textContent = summary.sets.map(s => s.entry2_points).join(' | ');
+        document.getElementById(`point-entry1-${matchId}`).disabled = !summary.started || summary.finished;
+        document.getElementById(`point-entry2-${matchId}`).disabled = !summary.started || summary.finished;
+        // The minus button also needs something of this entry's to take
+        // back - no point offering it (and risking a "nothing to undo"
+        // error) when they're still at 0 for the current set.
+        document.getElementById(`minus-entry1-${matchId}`).disabled =
+          !summary.started || summary.finished || summary.current_entry1_points === 0;
+        document.getElementById(`minus-entry2-${matchId}`).disabled =
+          !summary.started || summary.finished || summary.current_entry2_points === 0;
+        document.getElementById(`finished-banner-${matchId}`).hidden = !summary.finished;
+        // Once finished, the referee gets both options at once rather than
+        // being auto-advanced: "Vrátit poslední bod" (still enabled above)
+        // to correct a mis-tap, or this button when they're actually ready
+        // to move on - the next match only exists in a fresh render of the
+        // court's state from the server, so moving on means a reload.
+        const continueEl = document.getElementById(`continue-wrap-${matchId}`);
+        if (continueEl) continueEl.hidden = !summary.finished;
+      }
+
+      function showError(matchId, message) {
+        const el = document.getElementById(`score-error-${matchId}`);
+        el.textContent = message;
+        el.hidden = false;
+      }
+
+      async function post(tournamentId, matchId, path, body) {
+        const response = await fetch(`/tournaments/${tournamentId}/matches/${matchId}${path}`, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrfToken },
+          body,
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          showError(matchId, data.error || 'Chyba.');
+          return null;
+        }
+        document.getElementById(`score-error-${matchId}`).hidden = true;
+        return data;
+      }
+
+      // Delegated (not bound per-button) so buttons injected later by
+      // activateSummaries() below (after "Pokračovat na další zápas" swaps
+      // in a fresh court panel) work without any separate rebinding step.
+      document.addEventListener('click', async (event) => {
+        const btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+
+        if (action === 'start' || action === 'undo') {
+          const { matchId, tournamentId } = btn.dataset;
+          const path = action === 'start' ? '/start' : '/undo';
+          const summary = await post(tournamentId, matchId, path);
+          if (summary) renderSummary(matchId, summary);
+          return;
+        }
+
+        if (action === 'point' || action === 'point-minus') {
+          const { matchId, tournamentId, entryId } = btn.dataset;
+          const path = action === 'point' ? '/point' : '/point/remove';
+          const formData = new FormData();
+          formData.append('entry_id', entryId);
+          const summary = await post(tournamentId, matchId, path, formData);
+          if (summary) renderSummary(matchId, summary);
+          return;
+        }
+
+        if (action === 'continue') {
+          await handleContinue(btn);
+        }
+      });
+
+      // "Pokračovat na další zápas" only ever needs to change the ONE
+      // court/bracket tab the referee is looking at - the other tabs may
+      // have their own match sitting in this exact same "just finished,
+      // still correctable via Vrátit poslední bod" state, and a full
+      // window.location.reload() would wipe that out for every one of them
+      // at once (it's only ever held in the DOM, not on the server), not
+      // just the tab that was actually acted on.
+      async function handleContinue(btn) {
+        const panel = btn.closest('.referee-tab-panel');
+        if (!panel) return;
+
+        if (panel.dataset.kind === 'bracket') {
+          // A finished bracket match has no successor slot to show in its
+          // place - the dashboard route drops it from bracket_entries
+          // entirely once it has a winner - so there's nothing to fetch,
+          // just remove this tab.
+          const tabBtn = document.querySelector(`[data-tab-target="${panel.id}"]`);
+          const wasActive = !panel.hidden;
+          panel.remove();
+          if (tabBtn) tabBtn.remove();
+          const anotherTab = document.querySelector('[data-tab-target]');
+          if (wasActive && anotherTab) anotherTab.click();
+          if (!anotherTab) {
+            document.getElementById('referee-tabs').hidden = true;
+            document.getElementById('referee-tab-panels').hidden = true;
+            document.getElementById('referee-tabs-empty').hidden = false;
+          }
+          return;
+        }
+
+        try {
+          const response = await fetch(`/referee/courts/${panel.dataset.courtId}/panel`);
+          if (!response.ok) throw new Error('bad response');
+          const html = await response.text();
+          const widgetRoot = panel.querySelector('.score-widget-root');
+          widgetRoot.innerHTML = html;
+          activateSummaries(widgetRoot);
+        } catch (err) {
+          // Network hiccup - falling back to a full reload is still
+          // correct (just loses other tabs' in-progress correction view,
+          // same as before this fix), better than silently doing nothing.
+          window.location.reload();
+        }
+      }
+
+      // Seeds renderSummary() from each match's initial server-rendered
+      // summary and joins its live-score socket room - run once for the
+      // whole page at load, and again (scoped to just the new fragment)
+      // after handleContinue() swaps in a fresh court panel.
+      function activateSummaries(root) {
+        const matchIds = Array.from(root.querySelectorAll('script[id^="summary-"]')).map((el) =>
+          el.id.replace('summary-', '')
+        );
+        matchIds.forEach((matchId) => {
+          const summary = JSON.parse(document.getElementById(`summary-${matchId}`).textContent);
+          renderSummary(matchId, summary);
+          if (socket && socket.connected) socket.emit('join_match', { match_id: parseInt(matchId, 10) });
+        });
+      }
+
+      activateSummaries(document);
+
+      if (socket) {
+        socket.on('connect', () => {
+          Array.from(document.querySelectorAll('script[id^="summary-"]')).forEach((el) => {
+            const matchId = el.id.replace('summary-', '');
+            socket.emit('join_match', { match_id: parseInt(matchId, 10) });
+          });
+          socket.emit('join_referee_dashboard');
+        });
+        socket.on('score_update', (summary) => renderSummary(summary.match_id, summary));
+        // Which tournaments/matches belong on this dashboard at all can
+        // change (a referee gets assigned/unassigned, a schedule or
+        // bracket gets generated, a tournament is deleted) - a full reload
+        // is the simplest way to pick that up, since it's not just one
+        // match's score updating.
+        socket.on('dashboard_update', () => location.reload());
+        // A bracket match finishing (elsewhere - maybe a different
+        // referee's court) can make the next one ready for the first time.
+        // Unlike dashboard_update above, this is common during ordinary
+        // live play and never means anything should disappear (a finished
+        // match's own tab is only ever removed by handleContinue() above,
+        // when the referee looking at THAT tab actually clicks past it) -
+        // so this only ever adds, never reloads, and can't wipe out any
+        // other tab's own still-open "Zápas dokončen / Vrátit poslední
+        // bod" correction view.
+        socket.on('bracket_advanced', () => addNewlyReadyTabs());
+      }
+
+      async function addNewlyReadyTabs() {
+        let fresh;
+        try {
+          fresh = await (await fetch('/referee/entries')).json();
+        } catch (err) {
+          return; // network hiccup - the next bracket_advanced (or a manual refresh) will retry
+        }
+
+        const knownCourtIds = Array.from(document.querySelectorAll('[data-kind="court"]')).map((el) => el.dataset.courtId);
+        const knownBracketIds = Array.from(document.querySelectorAll('[data-kind="bracket"]')).map((el) =>
+          el.id.replace('tab-bracket-', '')
+        );
+
+        const wasEmpty = document.getElementById('referee-tabs').hidden;
+        let addedAny = false;
+
+        for (const courtId of fresh.courts) {
+          if (knownCourtIds.includes(String(courtId))) continue;
+          addedAny = await addTab(`/referee/courts/${courtId}/tab`) || addedAny;
+        }
+        for (const matchId of fresh.brackets) {
+          if (knownBracketIds.includes(String(matchId))) continue;
+          addedAny = await addTab(`/referee/matches/${matchId}/tab`) || addedAny;
+        }
+
+        if (addedAny && wasEmpty) {
+          document.getElementById('referee-tabs-empty').hidden = true;
+          document.getElementById('referee-tabs').hidden = false;
+          document.getElementById('referee-tab-panels').hidden = false;
+          const firstTab = document.querySelector('[data-tab-target]');
+          if (firstTab) firstTab.click();
+        }
+      }
+
+      async function addTab(url) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) return false;
+          const { button_html, panel_html } = await response.json();
+
+          const buttonWrap = document.createElement('div');
+          buttonWrap.innerHTML = button_html.trim();
+          document.getElementById('referee-tabs').appendChild(buttonWrap.firstElementChild);
+
+          const panelWrap = document.createElement('div');
+          panelWrap.innerHTML = panel_html.trim();
+          const panel = panelWrap.firstElementChild;
+          document.getElementById('referee-tab-panels').appendChild(panel);
+          activateSummaries(panel);
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      // Remembered so a reload (the removal fallback above, or a manual
+      // refresh) lands back on the court the referee was actually looking
+      // at, instead of always resetting to the first tab.
+      const ACTIVE_TAB_KEY = 'refereeActiveTab';
+
+      // Delegated, same reasoning as the action buttons above - a freshly
+      // added tab's button needs no separate rebinding step.
+      document.addEventListener('click', (event) => {
+        const tabBtn = event.target.closest('[data-tab-target]');
+        if (!tabBtn) return;
+        document.querySelectorAll('.referee-tab-panel').forEach((panel) => { panel.hidden = true; });
+        document.querySelectorAll('[data-tab-target]').forEach((btn) => btn.classList.add('btn-secondary'));
+        document.getElementById(tabBtn.dataset.tabTarget).hidden = false;
+        tabBtn.classList.remove('btn-secondary');
+        try { sessionStorage.setItem(ACTIVE_TAB_KEY, tabBtn.dataset.tabTarget); } catch (err) { /* ignore */ }
+      });
+
+      try {
+        const savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY);
+        const savedBtn = savedTab && document.querySelector(`[data-tab-target="${savedTab}"]`);
+        if (savedBtn) savedBtn.click();
+      } catch (err) { /* ignore */ }
+    })();
+  </script>
+{% endblock %}

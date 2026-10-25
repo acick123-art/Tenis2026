@@ -1,0 +1,156 @@
+{% extends "monitor_base.html" %}
+{% block title %}{{ tournament.name }} — Monitor{% endblock %}
+
+{% import "tournaments/_bracket_tree_macros.html" as tree %}
+
+{% block content %}
+  <div class="monitor-view">
+    <h1>{{ tournament.name }}</h1>
+
+    {% set show_group_slides = tournament.has_group_stage and (tournament.monitor_show_standings or tournament.monitor_show_crosstable or tournament.monitor_show_schedule) %}
+    {% set show_results_slide = monitor_results and tournament.monitor_show_results %}
+    {% if tournament.has_group_stage and tournament.monitor_show_standings %}
+      {% set active_slide = "standings" %}
+    {% elif tournament.has_group_stage and tournament.monitor_show_crosstable %}
+      {% set active_slide = "crosstable" %}
+    {% elif tournament.has_group_stage and tournament.monitor_show_schedule %}
+      {% set active_slide = "schedule" %}
+    {% elif tournament.monitor_show_bracket %}
+      {% set active_slide = "bracket" %}
+    {% elif show_results_slide %}
+      {% set active_slide = "results" %}
+    {% else %}
+      {% set active_slide = none %}
+    {% endif %}
+
+    {% if show_group_slides %}
+      {% include "tournaments/_group_monitor_slides.html" %}
+    {% endif %}
+
+    {% if tournament.monitor_show_bracket %}
+      <div class="monitor-slide" data-slide="bracket" {% if active_slide != "bracket" %}hidden{% endif %}>
+        {% for section in bracket_sections %}
+          {% if section.ranked %}
+            <h2>{{ section.monitor_label }}</h2>
+            {# render_groups is sorted by rank_range_low ascending, and comes
+               in pairs at every tier: a tree rooted at a "leaf" match plus
+               the very next rank_range_low, which is always the placement
+               decided right after it from the same underlying matches - e.g.
+               "O 3. místo" right after "Finále", then "O 7. místo" right
+               after "O 5. místo", and so on. batch(2) groups the sorted list
+               into exactly those pairs; rendering the second one as the
+               first's `extra` box stacks it tightly under it regardless of
+               how tall the earlier rounds are. #}
+            {% set paired_groups = section.render_groups|batch(2)|list %}
+            {% if paired_groups %}
+              <div class="bracket-tree-wrap">
+                {{ tree.bracket_tree_node(
+                  paired_groups[0][0].node,
+                  extra=(paired_groups[0][1].node if paired_groups[0]|length > 1 else None)
+                ) }}
+              </div>
+            {% endif %}
+            {% if paired_groups|length > 1 %}
+              <div class="bracket-groups-row">
+                {% for pair in paired_groups[1:] %}
+                  <div class="bracket-tree-wrap">
+                    {{ tree.bracket_tree_node(pair[0].node, extra=(pair[1].node if pair|length > 1 else None)) }}
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+          {% else %}
+            {% if bracket_sections|length > 1 %}<h2>{{ section.label }}</h2>{% endif %}
+            <div class="bracket">
+              {% for round_number in range(1, section.total_rounds + 1) %}
+                <div class="bracket-round">
+                  <h3>
+                    {% if round_number == section.total_rounds %}Finále
+                    {% elif round_number == section.total_rounds - 1 %}Semifinále
+                    {% elif round_number == section.total_rounds - 2 %}Čtvrtfinále
+                    {% else %}Kolo {{ round_number }}
+                    {% endif %}
+                  </h3>
+                  {% for match in section.rounds.get(round_number, []) %}
+                    <div class="match-card">
+                      <div class="match-player {% if match.winner_entry_id == match.entry1_id %}winner{% elif not match.entry1 %}bye{% endif %}">
+                        <span>{{ match.entry1.short_label if match.entry1 else "—" }}</span>
+                        {% if match.live_score %}
+                          <span class="row-score row-score-live">{{ match.live_score[0] }}</span>
+                        {% elif match.sets %}
+                          <span class="row-score">{% for s in match.sets %}{{ s.entry1_points }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+                        {% endif %}
+                      </div>
+                      <div class="match-player {% if match.winner_entry_id == match.entry2_id %}winner{% elif not match.entry2 %}bye{% endif %}">
+                        <span>{{ match.entry2.short_label if match.entry2 else "—" }}</span>
+                        {% if match.live_score %}
+                          <span class="row-score row-score-live">{{ match.live_score[1] }}</span>
+                        {% elif match.sets %}
+                          <span class="row-score">{% for s in match.sets %}{{ s.entry2_points }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if show_results_slide %}
+      <div class="monitor-slide" data-slide="results" {% if active_slide != "results" %}hidden{% endif %}>
+        <div class="card">
+          <h2>Výsledky turnaje</h2>
+          <ol class="final-results-list">
+            {% for row in monitor_results %}
+              {% set tier = "champion" if loop.index == 1 else ("runner-up" if loop.index in (2, 3) else "rest") %}
+              <li class="final-results-row final-results-row-{{ tier }}">
+                <div class="final-results-badge final-results-badge-{{ tier }}">{{ loop.index }}</div>
+                <div class="final-results-info">
+                  <div class="final-results-name">{{ row.main_name }}</div>
+                  {% if row.sub_name %}<div class="final-results-sub">{{ row.sub_name }}</div>{% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+  {% include "tournaments/_live_reload_socket.html" %}
+  {% set slide_count = (1 if (tournament.has_group_stage and tournament.monitor_show_standings) else 0) + (1 if (tournament.has_group_stage and tournament.monitor_show_crosstable) else 0) + (1 if (tournament.has_group_stage and tournament.monitor_show_schedule) else 0) + (1 if tournament.monitor_show_bracket else 0) + (1 if show_results_slide else 0) %}
+  {% if slide_count > 1 %}
+    <script>
+      (function () {
+        const slides = document.querySelectorAll(".monitor-slide");
+        if (slides.length < 2) return;
+        const durationsMs = {
+          standings: {{ tournament.monitor_standings_seconds }} * 1000,
+          crosstable: {{ tournament.monitor_crosstable_seconds }} * 1000,
+          schedule: {{ tournament.monitor_schedule_seconds }} * 1000,
+          bracket: {{ tournament.monitor_bracket_seconds }} * 1000,
+          results: {{ tournament.monitor_results_seconds }} * 1000,
+        };
+        let current = 0;
+
+        function show(index) {
+          slides.forEach((el, i) => { el.hidden = i !== index; });
+        }
+
+        function scheduleNext() {
+          const seconds = durationsMs[slides[current].dataset.slide] || 8000;
+          setTimeout(() => {
+            current = (current + 1) % slides.length;
+            show(current);
+            scheduleNext();
+          }, seconds);
+        }
+
+        show(0);
+        scheduleNext();
+      })();
+    </script>
+  {% endif %}
+{% endblock %}

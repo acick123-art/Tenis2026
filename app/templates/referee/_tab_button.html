@@ -1,0 +1,12 @@
+{# `entry`, `kind` ("court" or "bracket"), `active` (bool) expected in context. #}
+{% if kind == "court" %}
+  <button class="btn referee-tab-btn {{ '' if active else 'btn-secondary' }}" type="button"
+          data-tab-target="tab-court-{{ entry.court.id }}">
+    {{ entry.court.name }} · {{ entry.tournament.name }}
+  </button>
+{% else %}
+  <button class="btn referee-tab-btn {{ '' if active else 'btn-secondary' }}" type="button"
+          data-tab-target="tab-bracket-{{ entry.current.id }}">
+    {% if entry.current.court %}{{ entry.current.court.name }} · {% endif %}{{ entry.tournament.name }} · pavouk
+  </button>
+{% endif %}

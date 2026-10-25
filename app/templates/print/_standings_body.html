@@ -1,0 +1,25 @@
+{# Expects `tournament`, `groups`, `standings_by_group` (see
+   app.routes.tournaments._group_stage_context). #}
+<h1>{{ tournament.name }} — Pořadí ve skupinách</h1>
+{% for group in groups %}
+  <h2>{{ group.name }}</h2>
+  {% set standings = standings_by_group.get(group.id, []) %}
+  <table>
+    <thead>
+      <tr><th>#</th><th>{{ "Tým" if tournament.is_doubles else "Hráč" }}</th><th>Z</th><th>V</th><th>P</th><th>Body</th><th>Rozdíl</th></tr>
+    </thead>
+    <tbody>
+      {% for row in standings %}
+        <tr>
+          <td>{{ row.rank }}</td>
+          <td>{{ row.entry.short_label }}</td>
+          <td>{{ row.matches_played }}</td>
+          <td>{{ row.wins }}</td>
+          <td>{{ row.losses }}</td>
+          <td>{{ row.points_won }}:{{ row.points_lost }}</td>
+          <td>{{ "+" if row.point_diff >= 0 else "" }}{{ row.point_diff }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endfor %}

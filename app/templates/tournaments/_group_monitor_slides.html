@@ -1,0 +1,114 @@
+{# The group-stage "Pořadí ve skupinách" / "Křížová tabulka" / "Rozpis
+   podle kurtů" monitor slides - shared between monitor_groups.html (group
+   stage) and monitor_bracket.html (once a bracket exists, these can keep
+   rotating alongside it - see Tournament.monitor_show_bracket). Expects
+   `groups`, `standings_by_group`, `crosstables_by_group`, `courts`,
+   `matches_by_court` and `active_slide` (the data-slide name that should
+   start out visible - every other slide, including these, starts out
+   `hidden` until the rotation script picks it) in context. #}
+{% if tournament.monitor_show_standings %}
+  <div class="monitor-slide card" data-slide="standings" {% if active_slide != "standings" %}hidden{% endif %}>
+    <h2>Pořadí ve skupinách</h2>
+    {% for group in groups %}
+      <h3>{{ group.name }}</h3>
+      {% set standings = standings_by_group.get(group.id, []) %}
+      <table>
+        <thead>
+          <tr><th>#</th><th class="table-standing-team">{{ "Tým" if tournament.is_doubles else "Hráč" }}</th><th>V</th><th>P</th><th>Body</th></tr>
+        </thead>
+        <tbody>
+          {% for row in standings %}
+            <tr>
+              <td>{{ row.rank }}</td>
+              <td>{{ row.entry.short_label }}</td>
+              <td>{{ row.wins }}</td>
+              <td>{{ row.losses }}</td>
+              <td>{{ row.points_won }}:{{ row.points_lost }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if tournament.monitor_show_crosstable %}
+  <div class="monitor-slide card" data-slide="crosstable" {% if active_slide != "crosstable" %}hidden{% endif %}>
+    {% for group in groups %}
+      {% set crosstable = crosstables_by_group.get(group.id) %}
+      {% if crosstable and crosstable.entries %}
+        <div class="crosstable-wrap">
+          <table class="crosstable">
+            <thead>
+              <tr>
+                <th class="crosstable-col-head-name">{{ group.name }}</th>
+                {% for entry in crosstable.entries %}
+                  <th class="crosstable-col-head"><span>{{ entry.short_label }}</span></th>
+                {% endfor %}
+                <th class="crosstable-extra-col">Skóre</th>
+                <th class="crosstable-extra-col">Body</th>
+                <th class="crosstable-extra-col">Pořadí</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for line in crosstable.grid %}
+                <tr>
+                  <th>{{ line.row.entry.short_label }}</th>
+                  {% for cell in line.cells %}
+                    {% if cell.self %}
+                      <td class="crosstable-self crosstable-score-cell">
+                        <div class="crosstable-cell-square"><span>×</span></div>
+                      </td>
+                    {% elif cell.score %}
+                      <td class="crosstable-score-cell">
+                        <div class="crosstable-cell-square">
+                          <span {% if cell.in_progress %}class="score-inprogress"{% endif %}>{{ cell.score }}</span>
+                        </div>
+                      </td>
+                    {% else %}
+                      <td class="crosstable-score-cell">
+                        <div class="crosstable-cell-square"><span>—</span></div>
+                      </td>
+                    {% endif %}
+                  {% endfor %}
+                  <td class="crosstable-extra-col">{{ line.row.points_won }}:{{ line.row.points_lost }}</td>
+                  <td class="crosstable-extra-col">{{ line.row.wins }}</td>
+                  <td class="crosstable-extra-col">{{ line.row.rank }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if tournament.monitor_show_schedule %}
+  <div class="monitor-slide card" data-slide="schedule" {% if active_slide != "schedule" %}hidden{% endif %}>
+    <h2>Rozpis podle kurtů</h2>
+    <div class="schedule-courts">
+      {% for court in courts %}
+        <div class="schedule-court">
+          <h3>{{ court.name }}</h3>
+          <ol class="schedule-match-list">
+            {% for match in matches_by_court.get(court.id, []) %}
+              <li class="schedule-match{% if match.is_finished %} schedule-match-done{% endif %}">
+                <span class="schedule-match-teams">{{ match.entry1.short_label }} – {{ match.entry2.short_label }}</span>
+                {% if match.is_finished %}
+                  <span class="schedule-match-result">
+                    {{ match.entry1.short_label if match.winner_entry_id == match.entry1_id else match.entry2.short_label }}
+                  </span>
+                {% elif match.started %}
+                  <span class="schedule-match-live">
+                    {% if match.live_score %}{{ match.live_score[0] }}:{{ match.live_score[1] }}{% else %}hraje se{% endif %}
+                  </span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ol>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}

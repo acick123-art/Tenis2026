@@ -1,0 +1,42 @@
+{# Print/export links for this tournament - each becomes available as soon
+   as it has real content, well before the tournament is over; the combined
+   "everything" printout only makes sense once it's actually finished.
+   Included from draft.html, groups.html and bracket.html so the same set
+   of links stays available no matter what phase the tournament is in.
+   Expects `tournament` in context. #}
+{% if current_user.is_authenticated and current_user.role in ("admin", "editor") %}
+  <div class="card">
+    <h2>Tisk</h2>
+    <p class="print-links">
+      {% if tournament.entries %}
+        <a class="btn btn-small btn-secondary" target="_blank"
+           href="{{ url_for('tournaments.print_teams', tournament_id=tournament.id) }}">
+          {{ "Teamy se jmény hráčů" if tournament.is_doubles else "Hráči" }}
+        </a>
+      {% endif %}
+      {% if tournament.has_group_stage and tournament.status != "draft" %}
+        <a class="btn btn-small btn-secondary" target="_blank"
+           href="{{ url_for('tournaments.print_schedule', tournament_id=tournament.id) }}">Rozpis zápasů</a>
+        <a class="btn btn-small btn-secondary" target="_blank"
+           href="{{ url_for('tournaments.print_standings', tournament_id=tournament.id) }}">Pořadí ve skupinách</a>
+        <a class="btn btn-small btn-secondary" target="_blank"
+           href="{{ url_for('tournaments.print_crosstable', tournament_id=tournament.id) }}">Křížová tabulka</a>
+      {% endif %}
+      {% if tournament.status in ("in_progress", "completed") %}
+        <a class="btn btn-small btn-secondary" target="_blank"
+           href="{{ url_for('tournaments.print_bracket', tournament_id=tournament.id) }}">Pavouk</a>
+      {% endif %}
+      {% if tournament.status == "completed" %}
+        <a class="btn btn-small btn-secondary" target="_blank"
+           href="{{ url_for('tournaments.print_results', tournament_id=tournament.id) }}">Výsledné pořadí</a>
+      {% endif %}
+    </p>
+    {% if tournament.status == "completed" %}
+      <p>
+        <a class="btn" target="_blank" href="{{ url_for('tournaments.print_full', tournament_id=tournament.id) }}">
+          Vytisknout kompletní výstup z turnaje
+        </a>
+      </p>
+    {% endif %}
+  </div>
+{% endif %}

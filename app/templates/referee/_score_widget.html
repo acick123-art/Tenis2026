@@ -1,0 +1,77 @@
+{% set match = entry.current %}
+
+{% if match %}
+  <div class="score-not-started" id="not-started-{{ match.id }}" {% if match.started %}hidden{% endif %}>
+    <button class="btn btn-start-big" type="button" data-action="start"
+            data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+            id="start-match-{{ match.id }}">
+      Zahájit zápas
+      <span class="btn-start-sub">{{ match.entry1.short_label }} vs. {{ match.entry2.short_label }}</span>
+    </button>
+  </div>
+
+  {% if entry.next %}
+    <div class="card next-up-card" id="next-up-{{ match.id }}" {% if match.started %}hidden{% endif %}>
+      <p class="next-up-label">Připravte se, jste další na řadě</p>
+      <p class="next-up-line">
+        <strong>{{ entry.next.entry1.short_label }}</strong> vs. <strong>{{ entry.next.entry2.short_label }}</strong>
+      </p>
+    </div>
+  {% endif %}
+
+  <div class="score-live-wrap" id="live-wrap-{{ match.id }}" {% if not match.started %}hidden{% endif %}>
+    <div class="score-board">
+      <div class="score-side">
+        <h3>{{ match.entry1.short_label }}</h3>
+        <div class="score-sets" id="sets-entry1-{{ match.id }}"></div>
+        <div class="score-live" id="live-entry1-{{ match.id }}">–</div>
+        <div class="score-buttons">
+          <button class="btn btn-score btn-score-minus" type="button" data-action="point-minus"
+                  data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+                  data-entry-id="{{ match.entry1_id }}" id="minus-entry1-{{ match.id }}" disabled>−1 bod</button>
+          <button class="btn btn-score" type="button" data-action="point"
+                  data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+                  data-entry-id="{{ match.entry1_id }}" id="point-entry1-{{ match.id }}" disabled>+1 bod</button>
+        </div>
+      </div>
+      <div class="score-side">
+        <h3>{{ match.entry2.short_label }}</h3>
+        <div class="score-sets" id="sets-entry2-{{ match.id }}"></div>
+        <div class="score-live" id="live-entry2-{{ match.id }}">–</div>
+        <div class="score-buttons">
+          <button class="btn btn-score btn-score-minus" type="button" data-action="point-minus"
+                  data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+                  data-entry-id="{{ match.entry2_id }}" id="minus-entry2-{{ match.id }}" disabled>−1 bod</button>
+          <button class="btn btn-score" type="button" data-action="point"
+                  data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+                  data-entry-id="{{ match.entry2_id }}" id="point-entry2-{{ match.id }}" disabled>+1 bod</button>
+        </div>
+      </div>
+    </div>
+    <div id="score-error-{{ match.id }}" class="flash flash-error" hidden></div>
+    <p>
+      <button class="btn btn-secondary" type="button" data-action="undo"
+              data-match-id="{{ match.id }}" data-tournament-id="{{ match.tournament_id }}"
+              id="undo-point-{{ match.id }}">Vrátit poslední bod</button>
+      <span id="finished-banner-{{ match.id }}" class="status-badge status-completed" hidden>Zápas dokončen</span>
+    </p>
+    {% if entry.next %}
+      <p class="next-up-inline">
+        <span class="next-up-label">Připravte se</span>
+        <strong>{{ entry.next.entry1.short_label }}</strong> vs. <strong>{{ entry.next.entry2.short_label }}</strong>
+      </p>
+    {% endif %}
+    <div id="continue-wrap-{{ match.id }}" class="card continue-wrap" hidden>
+      <p class="finish-hint">
+        Zápas dokončen. Špatné skóre? Použij „Vrátit poslední bod“ a oprav ho, nebo
+        pokračuj na další zápas.
+      </p>
+      <button class="btn" type="button" data-action="continue"
+              id="continue-{{ match.id }}">Pokračovat na další zápas</button>
+    </div>
+  </div>
+
+  <script type="application/json" id="summary-{{ match.id }}">{{ summaries[match.id] | tojson }}</script>
+{% else %}
+  <p>Žádný aktivní zápas ke skórování.</p>
+{% endif %}

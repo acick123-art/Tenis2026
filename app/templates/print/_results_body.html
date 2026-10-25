@@ -1,0 +1,20 @@
+{# Expects `tournament`, `monitor_results` (see
+   app.routes.tournaments._bracket_context - team name headline, player
+   names underneath, same as the monitor's results slide). #}
+<h1>{{ tournament.name }} — Výsledné pořadí</h1>
+<table>
+  <thead>
+    <tr><th>Umístění</th><th>{{ "Tým" if tournament.is_doubles else "Hráč" }}</th></tr>
+  </thead>
+  <tbody>
+    {% for row in monitor_results %}
+      <tr>
+        <td>{{ row.placement }}</td>
+        <td>
+          {{ row.main_name }}
+          {% if row.sub_name %}<div class="print-results-sub">{{ row.sub_name }}</div>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
