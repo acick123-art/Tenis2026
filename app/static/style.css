@@ -113,6 +113,7 @@ th { color: var(--muted); font-weight: 600; font-size: 0.65rem; text-transform: 
   font-weight: 600;
   text-decoration: none;
 }
+
 .btn:hover { opacity: 0.9; }
 .btn-secondary { background: var(--muted); }
 .btn-danger { background: var(--error); }
